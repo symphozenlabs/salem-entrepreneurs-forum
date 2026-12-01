@@ -35,6 +35,7 @@
 			dir: data.sort === key && data.dir === 'asc' ? 'desc' : ''
 		});
 	const filtered = $derived(Object.values(data.filters).some(Boolean) || !!data.q);
+	const downloadHref = $derived(`/admin/members/export.csv${page.url.search}`);
 	const titles = [
 		{ key: 'number', label: 'Member' },
 		{ key: 'hub', label: 'Hub' },
@@ -113,6 +114,10 @@
 			onclick={() => (panel = panel === 'import' ? null : 'import')}
 			class="btn-quiet"
 			aria-expanded={panel === 'import'}><Upload class="size-4" /> Bulk upload</button
+		>
+		<a href={downloadHref} download data-sveltekit-reload class="btn-quiet"
+			><Download class="size-4" />
+			{filtered ? `Download ${data.pager.total} shown` : 'Bulk download'}</a
 		>
 	</div>
 </div>
