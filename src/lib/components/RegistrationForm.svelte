@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { BadgeCheck } from '@lucide/svelte';
 	import { rupees } from '#lib/content.ts';
+	import { benefitLines } from '#lib/events.ts';
 	import { shrinkImageInput } from '#lib/image.ts';
 	import type { FormField } from '#lib/forms.ts';
 	import type { PaymentInfo } from '#lib/membership.ts';
@@ -10,7 +11,13 @@
 	import PaymentPanel from '#lib/components/PaymentPanel.svelte';
 
 	type Props = {
-		event: { slug: string; fee: number; memberFee: number | null };
+		event: {
+			slug: string;
+			fee: number;
+			memberFee: number | null;
+			feeDetails: string | null;
+			memberFeeDetails: string | null;
+		};
 		fields: FormField[];
 		amount: number;
 		isMember: boolean;
@@ -47,6 +54,9 @@
 	let root: HTMLElement;
 
 	const val = (k: 'name' | 'email' | 'phone') => String(values[k] ?? prefill?.[k] ?? '');
+	const included = $derived(
+		benefitLines(isMember && e.memberFee !== null ? e.memberFeeDetails : e.feeDetails)
+	);
 	const memberDeal = $derived(e.memberFee !== null && e.memberFee < e.fee);
 	/** Members pay more than the regular fee, for extras such as lunch and full-day access. */
 	const memberPackage = $derived(e.memberFee !== null && e.memberFee > e.fee);
@@ -189,6 +199,20 @@
 	</form>
 
 	<aside class="order-first h-fit space-y-4 lg:sticky lg:top-28 lg:order-none">
+		{#if included.length}
+			<div class="rounded-lg border border-ink-900/10 bg-white p-5">
+				<p class="text-xs font-semibold tracking-wide text-brass-600 uppercase">
+					Your registration includes
+				</p>
+				<ul class="mt-2 space-y-1.5 text-sm text-ink-800">
+					{#each included as item, i (i)}
+						<li class="flex gap-2">
+							<span class="mt-[0.45rem] size-1.5 shrink-0 rounded-full bg-brass-400"></span>{item}
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
 		{#if amount > 0 && payment}
 			<PaymentPanel {payment} {amount} {note} {qrSvg} />
 			{#if isMember && memberDeal}

@@ -10,6 +10,7 @@
 		isPast,
 		paragraphs,
 		reserveUrl,
+		benefitLines,
 		feeLabel,
 		registrationState
 	} from '#lib/events.ts';
@@ -20,6 +21,24 @@
 	const cover = $derived(coverUrl(e));
 	const past = $derived(isPast(e));
 	const ownForm = $derived(e.registration === 'form');
+	const rupee = (n: number) => (n ? '₹' + n.toLocaleString('en-IN') : 'Free');
+	/** What each price includes, for events registering through our form. */
+	const tiers = $derived(
+		ownForm
+			? [
+					{ label: 'Entry', price: rupee(e.fee), items: benefitLines(e.feeDetails) },
+					...(e.memberFee !== null
+						? [
+								{
+									label: 'Members',
+									price: rupee(e.memberFee),
+									items: benefitLines(e.memberFeeDetails)
+								}
+							]
+						: [])
+				].filter((t) => t.items.length)
+			: []
+	);
 	const state = $derived(registrationState(e, data.taken));
 </script>
 
@@ -105,6 +124,24 @@
 			</div>
 		{/if}
 	</dl>
+	{#if tiers.length}
+		<div class="mt-10 grid gap-4 {tiers.length > 1 ? 'sm:grid-cols-2' : 'sm:max-w-sm'}">
+			{#each tiers as t (t.label)}
+				<div class="rounded-lg border border-ink-900/10 bg-white p-5">
+					<p class="eyebrow text-stone-muted">{t.label}</p>
+					<p class="display mt-1 text-3xl text-ink-900">{t.price}</p>
+					<p class="mt-4 text-xs font-semibold tracking-wide text-brass-600 uppercase">Includes</p>
+					<ul class="mt-2 space-y-1.5 text-sm text-ink-800">
+						{#each t.items as item, i (i)}
+							<li class="flex gap-2">
+								<span class="mt-[0.45rem] size-1.5 shrink-0 rounded-full bg-brass-400"></span>{item}
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/each}
+		</div>
+	{/if}
 	{#if ownForm && state !== 'open'}
 		<p
 			class="mt-10 rounded-full bg-ink-900/5 px-8 py-4 text-center text-sm font-semibold text-stone-muted sm:max-w-sm"

@@ -27,6 +27,8 @@ const columns = {
 	registration: event.registration,
 	fee: event.fee,
 	memberFee: event.memberFee,
+	feeDetails: event.feeDetails,
+	memberFeeDetails: event.memberFeeDetails,
 	registrationClosesAt: event.registrationClosesAt,
 	forum: event.forum,
 	coverVersion: sql<number | null>`floor(extract(epoch from ${eventCover.updatedAt}))::int`,
@@ -233,6 +235,8 @@ export async function parseEventForm(data: FormData) {
 	if (strict && !feeOk) errors.fee = 'Enter the fee in whole rupees (0 for free).';
 	if (strict && !memberFeeOk)
 		errors.memberFee = 'Enter the member fee in whole rupees (0 for free), or leave it empty.';
+	for (const k of ['feeDetails', 'memberFeeDetails'] as const)
+		if (str(data, k).length > 1000) errors[k] = 'Keep this under 1000 characters.';
 	if (strict && closesRaw && !registrationClosesAt)
 		errors.registrationClosesAt = 'That date isn’t valid.';
 	let parsed: unknown = [];
@@ -271,6 +275,8 @@ export async function parseEventForm(data: FormData) {
 		registration,
 		fee: feeOk ? fee : 0,
 		memberFee: memberFeeOk ? memberFee : null,
+		feeDetails: optional(data, 'feeDetails'),
+		memberFeeDetails: optional(data, 'memberFeeDetails'),
 		registrationClosesAt,
 		formFields,
 		forum: forumPicked,
