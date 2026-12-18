@@ -80,13 +80,12 @@
 			portal
 			event={e}
 			fields={data.fields}
-			amount={data.amount}
 			isMember={data.isMember}
 			prefill={data.prefill}
 			seatsLeft={data.seatsLeft}
 			payment={data.payment}
 			note={data.note}
-			qrSvg={data.qrSvg}
+			qrs={data.qrs}
 			{values}
 			{errors}
 			onsuccess={() => top.scrollIntoView({ behavior: 'smooth', block: 'start' })}
