@@ -52,7 +52,7 @@
 		{ label: 'Industry', type: 'text' },
 		{ label: 'Number of attendees', type: 'number', required: true },
 		{ label: 'Food preference', type: 'radio', options: ['Vegetarian', 'Non-vegetarian'] },
-		{ label: 'Are you an SEF member?', type: 'yesno', required: true },
+		// “Are you a member?” is asked by the registration form itself when there's a member fee.
 		{ label: 'GST number (for invoice)', type: 'text' },
 		{ label: 'What do you hope to get from this event?', type: 'textarea' }
 	];

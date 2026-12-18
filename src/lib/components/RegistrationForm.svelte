@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { BadgeCheck } from '@lucide/svelte';
 	import { rupees } from '#lib/content.ts';
 	import { benefitLines } from '#lib/events.ts';
+	import { activeForum } from '#lib/forum.svelte.ts';
 	import { shrinkImageInput } from '#lib/image.ts';
 	import type { FormField } from '#lib/forms.ts';
 	import type { PaymentInfo } from '#lib/membership.ts';
@@ -17,15 +18,16 @@
 			memberFee: number | null;
 			feeDetails: string | null;
 			memberFeeDetails: string | null;
+			memberChoice: boolean;
 		};
 		fields: FormField[];
-		amount: number;
 		isMember: boolean;
 		prefill: { name: string; email: string; phone: string } | null;
 		seatsLeft: number | null;
 		payment: PaymentInfo | null;
 		note: string;
-		qrSvg: string | null;
+		/** The payment QR for each ticket's price. */
+		qrs: { regular: string | null; member: string | null };
 		values: Record<string, string | string[]>;
 		errors: Record<string, string>;
 		/** Member portal: name, email and phone come from the profile and aren't asked for. */
@@ -36,13 +38,12 @@
 	let {
 		event: e,
 		fields,
-		amount,
 		isMember,
 		prefill,
 		seatsLeft,
 		payment,
 		note,
-		qrSvg,
+		qrs,
 		values,
 		errors,
 		portal = false,
@@ -54,12 +55,29 @@
 	let root: HTMLElement;
 
 	const val = (k: 'name' | 'email' | 'phone') => String(values[k] ?? prefill?.[k] ?? '');
-	const included = $derived(
-		benefitLines(isMember && e.memberFee !== null ? e.memberFeeDetails : e.feeDetails)
+	/** With a member fee, members choose a ticket; everyone else gets the regular entry. */
+	const hasTiers = $derived(e.memberFee !== null);
+	const short = $derived(activeForum().brand.short);
+	// Seeded once from the page (and from a submission that needs fixing), then the person's choice.
+	let memberAnswer = $state(untrack(() => (isMember ? 'yes' : String(values.memberAnswer ?? ''))));
+	let ticket = $state(untrack(() => String(values.ticket ?? (isMember ? 'member' : 'regular'))));
+	const asMember = $derived(hasTiers && (isMember || memberAnswer === 'yes'));
+	const chosen = $derived(
+		asMember && (!e.memberChoice || ticket === 'member') ? 'member' : 'regular'
 	);
-	const memberDeal = $derived(e.memberFee !== null && e.memberFee < e.fee);
-	/** Members pay more than the regular fee, for extras such as lunch and full-day access. */
-	const memberPackage = $derived(e.memberFee !== null && e.memberFee > e.fee);
+	const price = $derived(chosen === 'member' ? (e.memberFee ?? e.fee) : e.fee);
+	const qrSvg = $derived(chosen === 'member' ? qrs.member : qrs.regular);
+	const included = $derived(benefitLines(chosen === 'member' ? e.memberFeeDetails : e.feeDetails));
+	const tiers = $derived([
+		{ key: 'regular', label: 'Entry', price: e.fee, items: benefitLines(e.feeDetails) },
+		{
+			key: 'member',
+			label: 'Member package',
+			price: e.memberFee ?? 0,
+			items: benefitLines(e.memberFeeDetails)
+		}
+	]);
+	const money = (n: number) => (n ? rupees(n) : 'Free');
 </script>
 
 <div bind:this={root} class="grid gap-14 lg:grid-cols-[7fr_4fr]">
@@ -137,9 +155,75 @@
 				{#if errors.phone}<p class="field-error">{errors.phone}</p>{/if}
 			</label>
 		{/if}
+		{#if hasTiers}
+			{#if !isMember}
+				<fieldset class="sm:col-span-2">
+					<legend class="field-label">Are you an {short} member? *</legend>
+					<div class="mt-2 flex gap-6 text-sm">
+						{#each [['yes', 'Yes'], ['no', 'No']] as [v, l] (v)}
+							<label class="flex items-center gap-2">
+								<input
+									type="radio"
+									name="memberAnswer"
+									value={v}
+									required
+									bind:group={memberAnswer}
+									onchange={() => (ticket = v === 'yes' ? 'member' : 'regular')}
+								/>
+								{l}
+							</label>
+						{/each}
+					</div>
+				</fieldset>
+			{/if}
+			{#if asMember}
+				<fieldset class="sm:col-span-2">
+					<legend class="field-label"
+						>{e.memberChoice ? 'Choose your ticket *' : 'Your ticket'}</legend
+					>
+					<div class="mt-2 grid gap-3 sm:grid-cols-2">
+						{#each e.memberChoice ? tiers : tiers.filter((t) => t.key === 'member') as t (t.key)}
+							<label
+								class="flex cursor-pointer flex-col rounded-lg border p-4 transition-colors {ticket ===
+								t.key
+									? 'border-brass-500 bg-brass-200/30'
+									: 'border-ink-900/15 bg-white hover:border-brass-400'}"
+							>
+								<span class="flex items-center justify-between gap-3">
+									<span class="flex items-center gap-2 font-semibold">
+										{#if e.memberChoice}<input
+												type="radio"
+												name="ticket"
+												value={t.key}
+												bind:group={ticket}
+											/>{:else}<input type="hidden" name="ticket" value="member" />{/if}
+										{t.label}
+									</span>
+									<span class="display text-2xl">{money(t.price)}</span>
+								</span>
+								{#if t.items.length}
+									<ul class="mt-2 space-y-0.5 pl-6 text-sm text-ink-800">
+										{#each t.items as item, i (i)}<li>✓ {item}</li>{/each}
+									</ul>
+								{/if}
+							</label>
+						{/each}
+					</div>
+					{#if !isMember && chosen === 'member'}
+						<p class="mt-2 text-xs text-stone-muted">
+							We’ll check your membership using the mobile number or email above.
+						</p>
+					{/if}
+					{#if errors.ticket}<p class="field-error">{errors.ticket}</p>{/if}
+				</fieldset>
+			{:else}
+				<input type="hidden" name="ticket" value="regular" />
+			{/if}
+		{/if}
+
 		<FormFields {fields} {values} {errors} />
 
-		{#if amount > 0}
+		{#if price > 0}
 			<h2 class="display mt-4 text-3xl text-ink-900 sm:col-span-2">Your payment</h2>
 			<label class="block">
 				<span class="field-label">UPI transaction ID (UTR) *</span>
@@ -188,7 +272,7 @@
 			>
 				{busy
 					? 'Registering…'
-					: amount > 0
+					: price > 0
 						? 'Submit registration & payment'
 						: 'Submit registration'}
 			</button>
@@ -213,35 +297,22 @@
 				</ul>
 			</div>
 		{/if}
-		{#if amount > 0 && payment}
-			<PaymentPanel {payment} {amount} {note} {qrSvg} />
-			{#if isMember && memberDeal}
+		{#if price > 0 && payment}
+			<PaymentPanel {payment} amount={price} {note} {qrSvg} />
+			{#if chosen === 'member'}
 				<p class="text-sm text-emerald-800">
-					Member price applied (regular {rupees(e.fee)}).
+					Member package (regular entry {money(e.fee)}).
 				</p>
-			{:else if isMember && memberPackage}
-				<p class="text-sm text-emerald-800">
-					Member package with members’ benefits (regular entry {rupees(e.fee)}).
-				</p>
-			{:else if memberDeal && portal}
+			{:else if hasTiers && !asMember}
 				<p class="text-sm text-stone-muted">
-					Members pay {rupees(e.memberFee!)} —
-					<a href="/member/membership" class="font-semibold text-brass-600">renew your membership</a
-					> to get the member price.
-				</p>
-			{:else if memberDeal}
-				<p class="text-sm text-stone-muted">
-					Members pay {rupees(e.memberFee!)} —
-					<a href="/login?next=/events/{e.slug}/register" class="font-semibold text-brass-600"
-						>sign in</a
-					> first.
+					Members can choose the member package ({money(e.memberFee ?? 0)}) — answer “Yes” above.
 				</p>
 			{/if}
 		{:else}
 			<div class="rounded-[2px] bg-ink-900 p-7 text-ivory-100">
 				<p class="eyebrow text-brass-300">Entry</p>
 				<p class="display text-brass-gradient mt-4 text-5xl">Free</p>
-				{#if isMember && e.fee > 0}
+				{#if chosen === 'member' && e.fee > 0}
 					<p class="mt-2 text-sm text-emerald-300">Free for members (regular {rupees(e.fee)}).</p>
 				{/if}
 				<p class="mt-4 text-sm text-ivory-200/70">
