@@ -226,12 +226,13 @@ export async function parseEventForm(data: FormData) {
 	// switching back doesn't lose them; they're only checked strictly when in use.
 	const strict = registration === 'form';
 	const feeOk = Number.isInteger(fee) && fee >= 0 && fee <= 10_000_000;
+	// The member fee may be lower or higher than the fee (e.g. members get lunch and full-day access).
 	const memberFeeOk =
 		memberFee === null ||
-		(Number.isInteger(memberFee) && memberFee >= 0 && feeOk && memberFee <= fee);
+		(Number.isInteger(memberFee) && memberFee >= 0 && memberFee <= 10_000_000);
 	if (strict && !feeOk) errors.fee = 'Enter the fee in whole rupees (0 for free).';
 	if (strict && !memberFeeOk)
-		errors.memberFee = 'The member fee must be a whole number, no more than the fee.';
+		errors.memberFee = 'Enter the member fee in whole rupees (0 for free), or leave it empty.';
 	if (strict && closesRaw && !registrationClosesAt)
 		errors.registrationClosesAt = 'That date isn’t valid.';
 	let parsed: unknown = [];

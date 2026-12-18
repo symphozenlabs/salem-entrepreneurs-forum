@@ -48,6 +48,8 @@
 
 	const val = (k: 'name' | 'email' | 'phone') => String(values[k] ?? prefill?.[k] ?? '');
 	const memberDeal = $derived(e.memberFee !== null && e.memberFee < e.fee);
+	/** Members pay more than the regular fee, for extras such as lunch and full-day access. */
+	const memberPackage = $derived(e.memberFee !== null && e.memberFee > e.fee);
 </script>
 
 <div bind:this={root} class="grid gap-14 lg:grid-cols-[7fr_4fr]">
@@ -192,6 +194,10 @@
 			{#if isMember && memberDeal}
 				<p class="text-sm text-emerald-800">
 					Member price applied (regular {rupees(e.fee)}).
+				</p>
+			{:else if isMember && memberPackage}
+				<p class="text-sm text-emerald-800">
+					Member package with members’ benefits (regular entry {rupees(e.fee)}).
 				</p>
 			{:else if memberDeal && portal}
 				<p class="text-sm text-stone-muted">

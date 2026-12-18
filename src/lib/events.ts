@@ -131,13 +131,13 @@ export const paragraphs = (text: string | null) =>
 		.map((p) => p.trim())
 		.filter(Boolean);
 
-/** "Free", "₹1,500", or "₹1,500 · members ₹1,000" for events using our form. */
+/** "Free", "₹1,500", or "₹1,500 · members ₹1,000" (members may also pay more, for extras). */
 export function feeLabel(e: Pick<PublicEvent, 'fee' | 'memberFee'>) {
 	const r = (n: number) => '₹' + n.toLocaleString('en-IN');
-	if (!e.fee) return 'Free';
-	if (e.memberFee !== null && e.memberFee < e.fee)
-		return `${r(e.fee)} · members ${e.memberFee ? r(e.memberFee) : 'free'}`;
-	return r(e.fee);
+	const regular = e.fee ? r(e.fee) : 'Free';
+	if (e.memberFee !== null && e.memberFee !== e.fee)
+		return `${regular} · members ${e.memberFee ? r(e.memberFee) : 'free'}`;
+	return regular;
 }
 
 /** Whether our form is taking registrations right now, and if not, why. */
