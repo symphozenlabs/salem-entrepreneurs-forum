@@ -37,6 +37,8 @@ export type PublicEvent = {
 	/** What each fee includes, one item per line. */
 	feeDetails: string | null;
 	memberFeeDetails: string | null;
+	/** Members choose either ticket, or always pay the member fee. */
+	memberChoice: boolean;
 	registrationClosesAt: Date | null;
 	coverVersion: number | null;
 	/** Seats held through our registration form. */

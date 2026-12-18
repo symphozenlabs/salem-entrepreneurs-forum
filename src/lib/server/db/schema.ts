@@ -50,6 +50,8 @@ export const event = pgTable('event', {
 	/** What each fee includes, one item per line, shown on the event page. */
 	feeDetails: text('fee_details'),
 	memberFeeDetails: text('member_fee_details'),
+	/** With a member fee: members choose either ticket (true), or always pay the member fee. */
+	memberChoice: boolean('member_choice').notNull().default(true),
 	registrationClosesAt: timestamp('registration_closes_at', { withTimezone: true }),
 	/** The admin-built registration form (see src/lib/forms.ts), beyond name, email and phone. */
 	formFields: jsonb('form_fields').notNull().default([]),

@@ -158,7 +158,17 @@ export async function submitSignup(
 
 	// Members choose a ticket; anyone else pays the regular fee. A member who hasn't signed in
 	// is checked against the member list by mobile number or email.
-	const ticket = ev.memberFee !== null && data.get('ticket') === 'member' ? 'member' : 'regular';
+	const claimsMember = !!member || data.get('memberAnswer') === 'yes';
+	const ticket =
+		ev.memberFee === null
+			? 'regular'
+			: ev.memberChoice
+				? data.get('ticket') === 'member'
+					? 'member'
+					: 'regular'
+				: claimsMember
+					? 'member'
+					: 'regular';
 	let memberId = member?.id ?? null;
 	if (ticket === 'member' && !memberId) {
 		memberId = await activeMemberByContact(phone, email);

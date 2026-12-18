@@ -18,6 +18,7 @@
 			memberFee: number | null;
 			feeDetails: string | null;
 			memberFeeDetails: string | null;
+			memberChoice: boolean;
 		};
 		fields: FormField[];
 		isMember: boolean;
@@ -61,7 +62,9 @@
 	let memberAnswer = $state(untrack(() => (isMember ? 'yes' : String(values.memberAnswer ?? ''))));
 	let ticket = $state(untrack(() => String(values.ticket ?? (isMember ? 'member' : 'regular'))));
 	const asMember = $derived(hasTiers && (isMember || memberAnswer === 'yes'));
-	const chosen = $derived(asMember && ticket === 'member' ? 'member' : 'regular');
+	const chosen = $derived(
+		asMember && (!e.memberChoice || ticket === 'member') ? 'member' : 'regular'
+	);
 	const price = $derived(chosen === 'member' ? (e.memberFee ?? e.fee) : e.fee);
 	const qrSvg = $derived(chosen === 'member' ? qrs.member : qrs.regular);
 	const included = $derived(benefitLines(chosen === 'member' ? e.memberFeeDetails : e.feeDetails));
@@ -175,9 +178,11 @@
 			{/if}
 			{#if asMember}
 				<fieldset class="sm:col-span-2">
-					<legend class="field-label">Choose your ticket *</legend>
+					<legend class="field-label"
+						>{e.memberChoice ? 'Choose your ticket *' : 'Your ticket'}</legend
+					>
 					<div class="mt-2 grid gap-3 sm:grid-cols-2">
-						{#each tiers as t (t.key)}
+						{#each e.memberChoice ? tiers : tiers.filter((t) => t.key === 'member') as t (t.key)}
 							<label
 								class="flex cursor-pointer flex-col rounded-lg border p-4 transition-colors {ticket ===
 								t.key
@@ -186,7 +191,12 @@
 							>
 								<span class="flex items-center justify-between gap-3">
 									<span class="flex items-center gap-2 font-semibold">
-										<input type="radio" name="ticket" value={t.key} bind:group={ticket} />
+										{#if e.memberChoice}<input
+												type="radio"
+												name="ticket"
+												value={t.key}
+												bind:group={ticket}
+											/>{:else}<input type="hidden" name="ticket" value="member" />{/if}
 										{t.label}
 									</span>
 									<span class="display text-2xl">{money(t.price)}</span>
@@ -199,7 +209,7 @@
 							</label>
 						{/each}
 					</div>
-					{#if !isMember && ticket === 'member'}
+					{#if !isMember && chosen === 'member'}
 						<p class="mt-2 text-xs text-stone-muted">
 							We’ll check your membership using the mobile number or email above.
 						</p>

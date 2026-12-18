@@ -333,6 +333,32 @@
 					>
 					{#if errors.memberFeeDetails}<p class="field-error">{errors.memberFeeDetails}</p>{/if}
 				</label>
+				<fieldset class="sm:col-span-2" class:hidden={registration !== 'form'}>
+					<legend class="field-label">When a member registers</legend>
+					<div class="mt-2 grid gap-2 sm:grid-cols-2">
+						{#each [['choose', 'Members choose either ticket', 'They see both prices (e.g. ₹799 entry and the member package) and pick one.'], ['member', 'Members pay the member fee', 'Members only see the member price. Everyone else pays the fee.']] as [v, l, hint] (v)}
+							<label
+								class="flex cursor-pointer items-start gap-3 rounded-md border border-ink-900/10 bg-white p-3 text-sm has-[:checked]:border-brass-500 has-[:checked]:bg-brass-200/30"
+							>
+								<input
+									type="radio"
+									name="memberChoice"
+									value={v}
+									checked={(values.memberChoice || 'choose') === v}
+									class="mt-0.5"
+								/>
+								<span>
+									<span class="block font-semibold">{l}</span>
+									<span class="block text-xs text-stone-muted">{hint}</span>
+								</span>
+							</label>
+						{/each}
+					</div>
+					<p class="mt-1.5 text-xs text-stone-muted">
+						Applies when a member fee is set. Members are checked by sign-in, or by their mobile
+						number or email.
+					</p>
+				</fieldset>
 				{#if registration === 'whatsapp'}
 					<p class="self-end text-sm text-stone-muted">
 						“Reserve a seat” opens WhatsApp with the secretariat.
