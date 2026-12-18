@@ -296,6 +296,16 @@
 						>0 = free; free registrations are confirmed straight away.</span
 					>
 					{#if errors.fee}<p class="field-error">{errors.fee}</p>{/if}
+					<span class="field-label mt-4">What the fee includes</span>
+					<textarea
+						name="feeDetails"
+						rows="3"
+						maxlength="1000"
+						class="field-input"
+						placeholder={'One per line, e.g.\nConclave entry\nNetworking tea'}
+						>{values.feeDetails ?? ''}</textarea
+					>
+					{#if errors.feeDetails}<p class="field-error">{errors.feeDetails}</p>{/if}
 				</label>
 				<label class="block" class:hidden={registration !== 'form'}>
 					<span class="field-label">Member fee (₹)</span>
@@ -312,6 +322,16 @@
 						portal, where members register and pay.</span
 					>
 					{#if errors.memberFee}<p class="field-error">{errors.memberFee}</p>{/if}
+					<span class="field-label mt-4">What the member fee includes</span>
+					<textarea
+						name="memberFeeDetails"
+						rows="3"
+						maxlength="1000"
+						class="field-input"
+						placeholder={'One per line, e.g.\nFull-day access\nMembers’ lunch'}
+						>{values.memberFeeDetails ?? ''}</textarea
+					>
+					{#if errors.memberFeeDetails}<p class="field-error">{errors.memberFeeDetails}</p>{/if}
 				</label>
 				{#if registration === 'whatsapp'}
 					<p class="self-end text-sm text-stone-muted">

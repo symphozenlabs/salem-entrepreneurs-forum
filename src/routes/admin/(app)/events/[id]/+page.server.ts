@@ -34,6 +34,8 @@ export const load: PageServerLoad = async ({ params }) => {
 		registration: e.registration,
 		fee: String(e.fee),
 		memberFee: e.memberFee?.toString() ?? '',
+		feeDetails: e.feeDetails ?? '',
+		memberFeeDetails: e.memberFeeDetails ?? '',
 		registrationClosesAt: toLocalInput(e.registrationClosesAt),
 		formFields: JSON.stringify(e.formFields ?? []),
 		published: e.published ? 'on' : ''

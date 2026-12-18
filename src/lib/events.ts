@@ -34,6 +34,9 @@ export type PublicEvent = {
 	registration: string;
 	fee: number;
 	memberFee: number | null;
+	/** What each fee includes, one item per line. */
+	feeDetails: string | null;
+	memberFeeDetails: string | null;
 	registrationClosesAt: Date | null;
 	coverVersion: number | null;
 	/** Seats held through our registration form. */
@@ -129,6 +132,13 @@ export const paragraphs = (text: string | null) =>
 	(text ?? '')
 		.split(/\n\s*\n/)
 		.map((p) => p.trim())
+		.filter(Boolean);
+
+/** The lines of a fee's benefits, without bullets people typed. */
+export const benefitLines = (text: string | null | undefined) =>
+	(text ?? '')
+		.split('\n')
+		.map((l) => l.replace(/^\s*(?:[-*•✓✔✅]|\d+[.)])\s*/u, '').trim())
 		.filter(Boolean);
 
 /** "Free", "₹1,500", or "₹1,500 · members ₹1,000" (members may also pay more, for extras). */

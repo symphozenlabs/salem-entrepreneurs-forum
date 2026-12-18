@@ -3,6 +3,7 @@
 	import type { PageProps } from './$types';
 	import { rupees } from '#lib/content.ts';
 	import {
+		benefitLines,
 		coverUrl,
 		eventDay,
 		eventMonth,
@@ -50,6 +51,9 @@
 		{#each data.events as e (e.id)}
 			{@const cover = coverUrl(e)}
 			{@const memberFee = e.memberFee ?? e.fee}
+			{@const included = benefitLines(
+				data.memberPrice && e.memberFee !== null ? e.memberFeeDetails : e.feeDetails
+			)}
 			<li class="flex flex-col overflow-hidden rounded-lg border border-ink-900/10 bg-white">
 				{#if cover}
 					<img src={cover} alt="" class="aspect-[16/7] w-full object-cover" loading="lazy" />
@@ -94,6 +98,11 @@
 									<span class="text-sm text-stone-muted line-through">{rupees(e.fee)}</span>
 								{/if}
 							</p>
+							{#if included.length}
+								<ul class="mt-2 space-y-0.5 text-xs text-ink-800">
+									{#each included as item, i (i)}<li>✓ {item}</li>{/each}
+								</ul>
+							{/if}
 							{#if e.seatsLeft !== null && e.state === 'open'}
 								<p class="text-xs text-stone-muted">
 									{e.seatsLeft} seat{e.seatsLeft === 1 ? '' : 's'} left
