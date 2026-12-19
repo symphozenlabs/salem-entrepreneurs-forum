@@ -1,0 +1,31 @@
+{
+	"poster": "/story/erode/poster.jpg",
+	"sets": {
+		"desktop": {
+			"count": 200,
+			"width": 1280,
+			"height": 720,
+			"pattern": "/story/erode/desktop/f_{i}.jpg",
+			"pad": 4
+		},
+		"mobile": {
+			"count": 200,
+			"width": 720,
+			"height": 960,
+			"pattern": "/story/erode/mobile/f_{i}.jpg",
+			"pad": 4
+		}
+	},
+	"stills": {
+		"frames": [
+			0,
+			40,
+			81,
+			121,
+			161,
+			197
+		],
+		"desktop": "/story/erode/stills/desktop/k{i}.jpg",
+		"mobile": "/story/erode/stills/mobile/k{i}.jpg"
+	}
+}

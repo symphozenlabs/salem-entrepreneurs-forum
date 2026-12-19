@@ -98,7 +98,7 @@ function unavailable(error: unknown) {
 	});
 }
 
-/** Which of the three forums this request is for (subdomain, ?forum=, or cookie). */
+/** Which of the forums this request is for (subdomain, ?forum=, or cookie). */
 const handleForum: Handle = async ({ event, resolve }) => {
 	if (building) {
 		event.locals.forum = DEFAULT_FORUM;

@@ -1,17 +1,28 @@
 // Labels and rules for member connects and business transactions, shared by
 // the member area and the admin.
+import type { ForumId } from './forums.ts';
 
 /** The forum's chapters. Every member belongs to one. */
-export const hubs = ['Salem', 'Coimbatore', 'Tamil Nadu'] as const;
+export const hubs = ['Salem', 'Coimbatore', 'Erode', 'Tamil Nadu'] as const;
 export type Hub = (typeof hubs)[number];
 export const isHub = (v: unknown): v is Hub => hubs.includes(v as Hub);
 
 /** The forum a hub belongs to. */
-export const hubForum = (hub: string) =>
-	hub === 'Coimbatore' ? 'coimbatore' : hub === 'Tamil Nadu' ? 'tamilnadu' : 'salem';
+export const hubForum = (hub: string): ForumId => (isHub(hub) ? FORUM[hub] : 'salem');
+const FORUM: Record<Hub, ForumId> = {
+	Salem: 'salem',
+	Coimbatore: 'coimbatore',
+	Erode: 'erode',
+	'Tamil Nadu': 'tamilnadu'
+};
 
-/** Each hub's member-number series: SEF-260001, CEF-260001, TNEF-260001. */
-const PREFIX: Record<Hub, string> = { Salem: 'SEF', Coimbatore: 'CEF', 'Tamil Nadu': 'TNEF' };
+/** Each hub's member-number series: SEF-260001, CEF-260001, EEF-260001, TNEF-260001. */
+const PREFIX: Record<Hub, string> = {
+	Salem: 'SEF',
+	Coimbatore: 'CEF',
+	Erode: 'EEF',
+	'Tamil Nadu': 'TNEF'
+};
 export const hubPrefix = (hub: string) => (isHub(hub) ? PREFIX[hub] : 'SEF');
 
 export const connectKinds = {

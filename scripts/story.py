@@ -1,6 +1,6 @@
 """Builds a forum's scroll story from one Higgsfield video plus its keyframe stills.
 
-    python3 -I scripts/story.py <forum> <video.mp4> <keyframes-dir> [frames=200]
+    python3 -I scripts/story.py <forum> <video.mp4> <keyframes-dir> [frames=200] [mobile-focus]
 
 e.g.  python3 -I scripts/story.py coimbatore story/coimbatore/clips/coimbatore-full.mp4 story/coimbatore/keyframes
 
@@ -9,6 +9,9 @@ Writes static/story/<forum>/:
   mobile/f_0001.jpg  …  720px wide, centre-cropped 3:4
   stills/{desktop,mobile}/k<n>.jpg  sharp keyframes each chapter rests on
   poster.jpg, manifest.json
+
+`mobile-focus` (optional): where the phone crop is centred at each keyframe, as fractions of the
+width, e.g. 0.5,0.6,0.6,0.5,0.5,0.72. It glides from one to the next. Default: the middle.
 
 Needs only ffmpeg and the standard library (no numpy/PIL). JPEG, because the local ffmpeg
 has no WebP encoder; with `brew install webp` the frames could be converted for ~25% less. Salem's story predates this
@@ -27,6 +30,7 @@ if len(sys.argv) < 4:
 
 forum, video, keyframes = sys.argv[1], sys.argv[2], sys.argv[3]
 count = int(sys.argv[4]) if len(sys.argv) > 4 else 200
+focus = [float(f) for f in sys.argv[5].split(',')] if len(sys.argv) > 5 else []
 out = os.path.join('static', 'story', forum)
 url = f'/story/{forum}'
 
@@ -53,10 +57,24 @@ duration = float(subprocess.run(
     check=True, capture_output=True, text=True).stdout)
 fps = count / duration
 
+def crop(centre):
+    """A 3:4 crop centred at a fraction of the width, kept inside the picture."""
+    return f"crop=w=ih*3/4:h=ih:x='max(0,min(iw-ow,iw*({centre})-ow/2))':y=0"
+
+
+# The centre over time: straight lines between evenly spaced keyframes.
+centre = '0.5'
+if len(focus) > 1:
+    step = duration / (len(focus) - 1)
+    centre = str(focus[-1])
+    for i in range(len(focus) - 2, -1, -1):
+        a, b = focus[i], focus[i + 1]
+        centre = f'if(lt(t,{(i + 1) * step:.4f}),{a}+({b - a:.4f})*(t-{i * step:.4f})/{step:.4f},{centre})'
+
 # Frames (no audio).
 ff('-i', video, '-an', '-vf', f'fps={fps:.4f},scale=1280:-2:flags=lanczos',
    '-q:v', '8', f'{out}/desktop/f_%04d.jpg')
-ff('-i', video, '-an', '-vf', f'fps={fps:.4f},crop=ih*3/4:ih,scale=720:-2:flags=lanczos',
+ff('-i', video, '-an', '-vf', f'fps={fps:.4f},{crop(centre)},scale=720:-2:flags=lanczos',
    '-q:v', '8', f'{out}/mobile/f_%04d.jpg')
 shutil.copy(f'{out}/desktop/f_0001.jpg', f'{out}/poster.jpg')
 
@@ -89,7 +107,7 @@ for n, path in enumerate(stills, start=1):
     rests.append(best)
     ff('-i', path, '-vf', 'scale=2560:-2:flags=lanczos', '-q:v', '3',
        f'{out}/stills/desktop/k{n}.jpg')
-    ff('-i', path, '-vf', 'crop=ih*3/4:ih,scale=960:1280:flags=lanczos', '-q:v', '4',
+    ff('-i', path, '-vf', f'{crop(focus[n - 1] if focus else 0.5)},scale=960:1280:flags=lanczos', '-q:v', '4',
        f'{out}/stills/mobile/k{n}.jpg')
 
 

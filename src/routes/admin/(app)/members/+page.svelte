@@ -182,7 +182,7 @@
 		<p class="mt-1 text-sm text-stone-muted">
 			They sign in with their email (or mobile number if there’s no email) and their mobile number
 			as the starting password, then choose their own. They get the next member number for their hub
-			— SEF-… for Salem, CEF-… for Coimbatore, TNEF-… for Tamil Nadu.
+			— SEF-… for Salem, CEF-… for Coimbatore, EEF-… for Erode, TNEF-… for Tamil Nadu.
 		</p>
 		<div class="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2">
 			{#each [['name', 'Full name *', 'text'], ['email', 'Email', 'email'], ['phone', 'Mobile number *', 'tel'], ['business', 'Business name *', 'text']] as [k, l, t] (k)}
@@ -249,8 +249,9 @@
 			<li>
 				One member per row. Only <strong class="text-ink-900">Name and Phone</strong> are needed — members
 				add their business and category from their profile. Without an email, a member signs in with their
-				mobile number. Hub (Salem, Coimbatore or Tamil Nadu) defaults to the city, else Salem; Joining
-				date (DD-MM-YYYY) defaults to today. A Google Form export works as it is. Delete the example row.
+				mobile number. Hub (Salem, Coimbatore, Erode or Tamil Nadu) defaults to the city, else Salem;
+				Joining date (DD-MM-YYYY) defaults to today. A Google Form export works as it is. Delete the example
+				row.
 			</li>
 			<li>Save it as CSV (File → Save as / Download → CSV) and upload it here.</li>
 		</ol>

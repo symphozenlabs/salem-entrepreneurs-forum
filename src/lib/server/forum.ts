@@ -24,7 +24,7 @@ function forumFromHost(host: string, base: string): ForumId | null {
 
 /**
  * The forum a visitor lands on when they haven't picked one: a listed address (LANDING_HOSTS:
- * sef.… → Salem, cef.… → Coimbatore, tn.… → Tamil Nadu), else an address whose first part is a
+ * sef.… → Salem, cef.… → Coimbatore, eef.… → Erode, tn.… → Tamil Nadu), else an address whose first part is a
  * forum's short name; any other address opens the default forum.
  */
 export function landingForum(host: string): ForumId {

@@ -147,7 +147,7 @@
 				<ReferrerField {values} error={errors.referrerNumber} />
 				<fieldset class="sm:col-span-2">
 					<legend class="field-label">Your hub *</legend>
-					<div class="mt-2 grid grid-cols-2 gap-3 sm:max-w-xl sm:grid-cols-3">
+					<div class="mt-2 grid grid-cols-2 gap-3 sm:max-w-2xl sm:grid-cols-4">
 						{#each hubs as h (h)}
 							<label
 								class="flex cursor-pointer items-center gap-3 rounded-md border border-ink-900/15 bg-white px-4 py-3 text-sm has-[:checked]:border-brass-500 has-[:checked]:bg-brass-200/30"

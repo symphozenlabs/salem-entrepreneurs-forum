@@ -1,11 +1,11 @@
-// The three forums served by this one site. Membership, admin and payments are shared;
+// The forums served by this one site. Membership, admin and payments are shared;
 // what differs is the landing page: brand, copy, industries, scroll story and contact.
 // Salem's copy lives in content.ts (carried over from the original site).
 
 import * as salem from './content.ts';
 
 /** In menu order. */
-export const FORUM_IDS = ['tamilnadu', 'coimbatore', 'salem'] as const;
+export const FORUM_IDS = ['tamilnadu', 'coimbatore', 'erode', 'salem'] as const;
 export type ForumId = (typeof FORUM_IDS)[number];
 
 /**
@@ -25,6 +25,7 @@ export const FORUM_COOKIE = 'forum';
 export const LANDING_HOSTS: Record<string, ForumId> = {
 	'sef.midtownevents.in': 'salem',
 	'cef.midtownevents.in': 'coimbatore',
+	'eef.midtownevents.in': 'erode',
 	'tn.midtownevents.in': 'tamilnadu',
 	'tnef.midtownevents.in': 'tamilnadu'
 };
@@ -180,6 +181,96 @@ export const forums: Record<ForumId, Forum> = {
 		]),
 		storyManifest: '/story/coimbatore/manifest.json',
 		cover: '/brand/covers/coimbatore.jpg'
+	},
+
+	erode: {
+		id: 'erode',
+		subdomain: 'erode',
+		brand: {
+			name: 'Erode Entrepreneurs Forum',
+			short: 'EEF',
+			place: 'Erode',
+			region: 'Erode, Bhavani & Gobichettipalayam',
+			tagline: salem.brand.tagline,
+			description:
+				'A private networking forum for founders, traders and manufacturers across Erode, Bhavani, Gobichettipalayam and Perundurai.'
+		},
+		// TODO: secretariat details for Erode — the shared secretariat until then.
+		contact: salem.contact,
+		// A new chapter: the 150+ is the whole network's, and says so.
+		stats: [
+			{ value: 150, suffix: '+', label: 'Entrepreneurs across our network' },
+			{ text: 'Business Collaborations & Travel Experience' },
+			{ text: 'Monthly Casual meets & Sports Activities' },
+			{ text: 'Better Learning & Business Growth' }
+		],
+		statsHeading: 'A private circle of people who keep Erode’s trade moving.',
+		industries: [
+			{ name: 'Textiles', note: 'Powerlooms, processing, garments & wholesale' },
+			{ name: 'Turmeric & spices', note: 'Traders, godowns, masala & exports' },
+			{ name: 'Handlooms', note: 'Bhavani Jamakkalam & Chennimalai bedsheets' },
+			{ name: 'Agro & food', note: 'Rice mills, edible oils & farm produce' },
+			{ name: 'Manufacturing', note: 'Leather, paper, plastics & Perundurai SIPCOT units' },
+			{ name: 'Healthcare & education', note: 'Hospitals, clinics, colleges & schools' },
+			{ name: 'Technology & services', note: 'IT, digital, finance & logistics' }
+		],
+		industriesNote:
+			'Owners, managing directors, founders and traders from Erode, Bhavani, Gobichettipalayam, Perundurai and Chennimalai.',
+		reasons: reasonsFor(
+			'Erode',
+			'Monthly dinners, workshops and masterclasses — from Erode city to the banks of the Bhavani.'
+		).map((r) =>
+			r.title === 'Network'
+				? {
+						...r,
+						body: 'Sit across the table from traders, weavers, millers and manufacturers from every major Erode industry.'
+					}
+				: r.title === 'Trust'
+					? {
+							...r,
+							body: 'Erode has always done business on a person’s word. Here, members vouch for one another.'
+						}
+					: r
+		),
+		vision:
+			'To become one of the most active entrepreneur communities in Tamil Nadu — and the first call any Erode founder makes.',
+		joinHeading: 'Ready to grow your business in Erode?',
+		eventsIntro:
+			'Monthly meets, masterclasses and dinners — where Erode’s founders meet in person.',
+		chapters: chapters([
+			{
+				eyebrow: 'Erode, Tamil Nadu',
+				title: 'Where the rivers meet.',
+				body: 'The Cauvery and the Bhavani join here. So do the people who build Erode.'
+			},
+			{
+				eyebrow: 'The golden trade',
+				title: 'The city that trades in gold.',
+				body: 'Erode Manjal carries its own GI tag, and our traders carry its name across India.'
+			},
+			{
+				eyebrow: 'The craft',
+				title: 'Woven by hand. Known by name.',
+				body: 'From Bhavani Jamakkalam to modern looms, Erode’s work speaks for itself.'
+			},
+			{
+				eyebrow: 'The roots',
+				title: 'Rooted here. Growing everywhere.',
+				body: 'From the green fields of Gobichettipalayam to markets far beyond.'
+			},
+			{
+				eyebrow: 'The network',
+				title: 'Business, on a handshake.',
+				body: 'Leads, referrals and partnerships between people who vouch for each other.'
+			},
+			{
+				eyebrow: 'ஈரோடு',
+				title: 'Come together. Grow together.',
+				body: 'Meet. Learn. Collaborate. Grow. Your seat is waiting.'
+			}
+		]),
+		storyManifest: '/story/erode/manifest.json',
+		cover: '/brand/covers/erode.jpg'
 	},
 
 	tamilnadu: {
