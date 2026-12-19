@@ -28,22 +28,22 @@ The local database is development-only; production builds always use Neon.
 | `BETTER_AUTH_SECRET` | 32+ random characters (`npx auth secret`). Also the one-time admin setup key |
 | `FORUM_BASE_DOMAIN`  | Optional. The custom domain the forums are subdomains of, e.g. `example.in`  |
 
-## Three forums
+## The forums
 
-One site serves the **Salem**, **Coimbatore** and **Tamil Nadu** Entrepreneurs Forums
+One site serves the **Salem**, **Coimbatore**, **Erode** and **Tamil Nadu** Entrepreneurs Forums
 (`src/lib/forums.ts` holds each one's name, copy, industries and scroll story). Membership,
 admin and payments are shared; each forum has its own landing page and event list.
 
-- **Which forum:** the subdomain (`salem.`, `coimbatore.`, `tamilnadu.` + `FORUM_BASE_DOMAIN`),
+- **Which forum:** the subdomain (`salem.`, `coimbatore.`, `erode.`, `tamilnadu.` + `FORUM_BASE_DOMAIN`),
   else the `forum` cookie. Visitors land on **Tamil Nadu** (`DEFAULT_FORUM`) and switch forum with
   the dropdown on the top-left logo. Links like `/?forum=coimbatore` pick a forum directly.
 - **Without a custom domain** (e.g. `*.vercel.app`), leave `FORUM_BASE_DOMAIN` empty: everything
   works on one address and the cookie decides.
-- **With a custom domain:** add the three subdomains (and the bare domain) to the Vercel project,
-  set `FORUM_BASE_DOMAIN`, and sign-in works across all three.
-- **Events** belong to one forum or to all three (chosen in the event form). Tamil Nadu is the
-  state-wide forum and lists every event; Salem and Coimbatore list their own events plus those
-  marked for all three. Enquiries and applications record the forum they came through (shown as
+- **With a custom domain:** add the subdomains (and the bare domain) to the Vercel project,
+  set `FORUM_BASE_DOMAIN`, and sign-in works across all of them.
+- **Events** belong to one forum or to all of them (chosen in the event form). Tamil Nadu is the
+  state-wide forum and lists every event; the city forums list their own events plus those
+  marked for all forums. Enquiries and applications record the forum they came through (shown as
   a badge in the admin).
 - Test locally with `?forum=…`, or set `FORUM_BASE_DOMAIN="localhost"` and open
   `http://coimbatore.localhost:5173`.

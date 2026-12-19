@@ -10,7 +10,7 @@ import { industryFrom } from '#lib/membership.ts';
 import { firstImportAt, markFirstImport } from '#lib/server/settings.ts';
 import { getCategories, listedName } from '#lib/server/categories.ts';
 import { memberList } from '#lib/server/member-list.ts';
-import { isHub } from '#lib/network.ts';
+import { hubs, isHub } from '#lib/network.ts';
 
 export const load: PageServerLoad = async ({ url }) => {
 	const { all, rows, q, filters, sort, dir, text } = await memberList(url.searchParams);
@@ -123,7 +123,7 @@ export const actions: Actions = {
 	hub: async ({ request }) => {
 		const data = await request.formData();
 		const hub = String(data.get('hub') ?? '');
-		if (!isHub(hub)) return fail(400, { error: 'Choose Salem, Coimbatore or Tamil Nadu.' });
+		if (!isHub(hub)) return fail(400, { error: `Choose a hub: ${hubs.join(', ')}.` });
 		const updated = await db
 			.update(memberProfile)
 			.set({ hub })

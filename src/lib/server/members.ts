@@ -36,7 +36,7 @@ export function generatePassword() {
 	return `${group()}-${group()}-${group()}`;
 }
 
-/** The first serial in every hub's series: SEF-260001, CEF-260001, TNEF-260001. */
+/** The first serial in every hub's series: SEF-260001, CEF-260001, EEF-260001, TNEF-260001. */
 const FIRST_SERIAL = 260001;
 
 /**
@@ -82,7 +82,7 @@ export type MemberDetails = {
 
 /**
  * Adds the member's profile with the next number in their hub's series (SEF-260001 for
- * Salem, CEF-… for Coimbatore, TNEF-… for Tamil Nadu), and a membership that runs one
+ * Salem, CEF-… for Coimbatore, EEF-… for Erode, TNEF-… for Tamil Nadu), and a membership that runs one
  * period from the day they joined.
  */
 async function insertProfile(userId: string, m: MemberDetails) {

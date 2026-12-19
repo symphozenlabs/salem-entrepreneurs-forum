@@ -88,7 +88,7 @@
 							: `${f.brand.name} (+ Tamil Nadu)`}</option
 					>
 				{/each}
-				<option value="all">All three forums</option>
+				<option value="all">All forums</option>
 			</select>
 			<p class="mt-1 text-xs text-stone-muted">
 				Every event is listed on the Tamil Nadu forum; a city event also appears on its city’s

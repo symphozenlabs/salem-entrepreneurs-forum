@@ -17,7 +17,7 @@ export const contactMessage = pgTable('contact_message', {
 	email: text('email').notNull(),
 	business: text('business'),
 	message: text('message').notNull(),
-	/** Which forum's site it was sent from: salem | coimbatore | tamilnadu. */
+	/** Which forum's site it was sent from: salem | coimbatore | erode | tamilnadu. */
 	forum: text('forum').notNull().default('salem'),
 	handled: boolean('handled').notNull().default(false),
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
@@ -64,7 +64,7 @@ export const event = pgTable('event', {
 	/** The admin-built registration form (see src/lib/forms.ts), beyond name, email and phone. */
 	formFields: jsonb('form_fields').notNull().default([]),
 	published: boolean('published').notNull().default(false),
-	/** The forum it belongs to (salem | coimbatore | tamilnadu), or `all` to list it on every forum. */
+	/** The forum it belongs to (salem | coimbatore | erode | tamilnadu), or `all` to list it on every forum. */
 	forum: text('forum').notNull().default('salem'),
 	/**
 	 * Loyalty points for members confirmed through our form, added once the event ends:
@@ -147,7 +147,7 @@ export const membershipApplication = pgTable('membership_application', {
 	city: text('city'),
 	website: text('website'),
 	about: text('about'),
-	/** Salem | Coimbatore | Tamil Nadu */
+	/** Salem | Coimbatore | Erode | Tamil Nadu */
 	hub: text('hub').notNull().default('Salem'),
 	referredBy: text('referred_by'),
 	/** Canonical Instagram profile URL (required on new applications). */
@@ -207,7 +207,7 @@ export const memberProfile = pgTable('member_profile', {
 	userId: text('user_id')
 		.primaryKey()
 		.references(() => user.id, { onDelete: 'cascade' }),
-	/** SEF-260001 (Salem), CEF-… (Coimbatore), TNEF-… (Tamil Nadu) */
+	/** SEF-260001 (Salem), CEF-… (Coimbatore), EEF-… (Erode), TNEF-… (Tamil Nadu) */
 	memberNumber: text('member_number').notNull().unique(),
 	phone: text('phone').notNull(),
 	business: text('business').notNull(),
@@ -224,7 +224,7 @@ export const memberProfile = pgTable('member_profile', {
 	lookingFor: text('looking_for'),
 	/** Instagram profile URL, carried over from the application. */
 	instagram: text('instagram'),
-	/** Salem | Coimbatore | Tamil Nadu — chosen on the application; only the admin changes it. */
+	/** Salem | Coimbatore | Erode | Tamil Nadu — chosen on the application; only the admin changes it. */
 	hub: text('hub').notNull().default('Salem'),
 	/** Where to find the business, shown to other members. */
 	address: text('address'),

@@ -245,13 +245,22 @@
 	});
 </script>
 
+<!-- Tamil letters come apart when spaced out like the English labels. -->
+{#snippet label(text: string)}
+	{#if /[\u0B80-\u0BFF]/.test(text)}
+		<span lang="ta" class="text-[1.25em] tracking-normal">{text}</span>
+	{:else}
+		{text}
+	{/if}
+{/snippet}
+
 {#if reduced}
 	<section id="story" class="bg-ink-900 px-6 py-32 text-ivory-100">
 		<div class="mx-auto max-w-4xl space-y-24">
 			<ForumLogo {forum} class="w-72" text="text-4xl text-ivory-50" />
 			{#each chapters as c (c.title)}
 				<div>
-					<p class="eyebrow text-brass-300">{c.eyebrow}</p>
+					<p class="eyebrow text-brass-300">{@render label(c.eyebrow)}</p>
 					<h2 class="display mt-4 text-5xl">{c.title}</h2>
 					<p class="mt-4 max-w-md text-ivory-200/80">{c.body}</p>
 					{#if c.tagline}<p class="mt-3 max-w-md text-sm font-medium text-brass-200">
@@ -305,7 +314,7 @@
 										text="text-3xl text-ivory-50 sm:text-4xl"
 									/>
 								</div>
-								<p class="eyebrow text-brass-300">{c.eyebrow}</p>
+								<p class="eyebrow text-brass-300">{@render label(c.eyebrow)}</p>
 								<h1 class="display mt-5 text-[clamp(3rem,8vw,7rem)] text-ivory-50">
 									{c.title}
 								</h1>
@@ -319,7 +328,7 @@
 						{:else}
 							<p class="eyebrow text-brass-300">
 								<span class="text-ivory-200/50">0{i + 1} —</span>
-								{c.eyebrow}
+								{@render label(c.eyebrow)}
 							</p>
 							<h2 class="display mt-5 text-[clamp(2.75rem,7vw,6.5rem)] text-ivory-50">
 								{#if i === chapters.length - 1}
