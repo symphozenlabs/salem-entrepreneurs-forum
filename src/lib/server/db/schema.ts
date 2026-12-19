@@ -50,8 +50,16 @@ export const event = pgTable('event', {
 	/** What each fee includes, one item per line, shown on the event page. */
 	feeDetails: text('fee_details'),
 	memberFeeDetails: text('member_fee_details'),
-	/** With a member fee: members choose either ticket (true), or always pay the member fee. */
 	memberChoice: boolean('member_choice').notNull().default(true),
+	/**
+	 * Ticket types (see src/lib/tickets.ts). Empty on events saved before they existed, which
+	 * use the fee columns above instead; `fee` then stays as the lowest ticket price.
+	 */
+	tickets: jsonb('tickets').notNull().default([]),
+	/** Coupon codes. Admins and the server only: never send these to a public page. */
+	coupons: jsonb('coupons').notNull().default([]),
+	/** Ask registrants whether they're a member; "Yes" offers the coupon box. */
+	askMember: boolean('ask_member').notNull().default(true),
 	registrationClosesAt: timestamp('registration_closes_at', { withTimezone: true }),
 	/** The admin-built registration form (see src/lib/forms.ts), beyond name, email and phone. */
 	formFields: jsonb('form_fields').notNull().default([]),
@@ -88,7 +96,14 @@ export const eventRegistration = pgTable(
 		answers: jsonb('answers').notNull().default([]),
 		/** Rupees due; 0 for free events. */
 		amount: integer('amount').notNull().default(0),
-		/** The member who registered, when signed in. */
+		/** The ticket's name as it was then; empty for older registrations. */
+		ticket: text('ticket'),
+		/** The coupon used, and the rupees it took off. */
+		coupon: text('coupon'),
+		discount: integer('discount').notNull().default(0),
+		/** Their answer to "Are you a member?"; empty when it wasn't asked. */
+		saysMember: boolean('says_member'),
+		/** The member who registered, when signed in or matched by mobile number or email. */
 		userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
 		/** pending (payment to verify) | confirmed | rejected */
 		status: text('status').notNull().default('pending'),

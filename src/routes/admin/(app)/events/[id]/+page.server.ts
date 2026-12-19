@@ -1,3 +1,4 @@
+import { ticketsOf } from '#lib/tickets.ts';
 import { error, fail } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
@@ -32,11 +33,9 @@ export const load: PageServerLoad = async ({ params }) => {
 		seats: e.seats?.toString() ?? '',
 		registrationUrl: e.registrationUrl ?? '',
 		registration: e.registration,
-		fee: String(e.fee),
-		memberFee: e.memberFee?.toString() ?? '',
-		feeDetails: e.feeDetails ?? '',
-		memberFeeDetails: e.memberFeeDetails ?? '',
-		memberChoice: e.memberChoice ? 'choose' : 'member',
+		tickets: JSON.stringify(ticketsOf(e)),
+		coupons: JSON.stringify(e.coupons ?? []),
+		askMember: e.askMember ? 'on' : 'off',
 		registrationClosesAt: toLocalInput(e.registrationClosesAt),
 		formFields: JSON.stringify(e.formFields ?? []),
 		published: e.published ? 'on' : ''

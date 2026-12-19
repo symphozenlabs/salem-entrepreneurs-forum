@@ -1,6 +1,7 @@
 // Event helpers shared by the public pages and the admin. Everything is shown in
 // Salem's time zone, whatever the server's or visitor's clock says.
 import { contact } from '#lib/content.ts';
+import { ticketPrice, ticketsOf } from '#lib/tickets.ts';
 
 export const TIME_ZONE = 'Asia/Kolkata';
 const IST_OFFSET = '+05:30';
@@ -37,8 +38,9 @@ export type PublicEvent = {
 	/** What each fee includes, one item per line. */
 	feeDetails: string | null;
 	memberFeeDetails: string | null;
-	/** Members choose either ticket, or always pay the member fee. */
-	memberChoice: boolean;
+	/** Ticket types; read them with `ticketsOf`. */
+	tickets: unknown;
+	askMember: boolean;
 	registrationClosesAt: Date | null;
 	coverVersion: number | null;
 	/** Seats held through our registration form. */
@@ -143,13 +145,11 @@ export const benefitLines = (text: string | null | undefined) =>
 		.map((l) => l.replace(/^\s*(?:[-*•✓✔✅]|\d+[.)])\s*/u, '').trim())
 		.filter(Boolean);
 
-/** "Free", "₹1,500", or "₹1,500 · members ₹1,000" (members may also pay more, for extras). */
-export function feeLabel(e: Pick<PublicEvent, 'fee' | 'memberFee'>) {
-	const r = (n: number) => '₹' + n.toLocaleString('en-IN');
-	const regular = e.fee ? r(e.fee) : 'Free';
-	if (e.memberFee !== null && e.memberFee !== e.fee)
-		return `${regular} · members ${e.memberFee ? r(e.memberFee) : 'free'}`;
-	return regular;
+/** "Free", "₹1,500", or "₹799 – ₹1,499" across the event's tickets. */
+export function feeLabel(e: Parameters<typeof ticketsOf>[0]) {
+	const prices = ticketsOf(e).map((t) => t.price);
+	const [low, high] = [Math.min(...prices), Math.max(...prices)];
+	return low === high ? ticketPrice(low) : `${ticketPrice(low)} – ${ticketPrice(high)}`;
 }
 
 /** Whether our form is taking registrations right now, and if not, why. */

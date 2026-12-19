@@ -59,8 +59,9 @@ export const load: PageServerLoad = async ({ url }) => {
 			applicationId: payment.applicationId,
 			eventId: event.id,
 			eventTitle: event.title,
-			/** The regular fee, to show when a member paid the lower member price. */
-			eventFee: event.fee,
+			ticket: eventRegistration.ticket,
+			coupon: eventRegistration.coupon,
+			discount: eventRegistration.discount,
 			/** Paid by a signed-in member (event registrations from the member portal or site). */
 			isMember: sql<boolean>`${memberProfile.userId} is not null`,
 			registrationCode: eventRegistration.code,

@@ -3,11 +3,10 @@ import { memberEvents } from '#lib/server/events.ts';
 import { registrationsOf } from '#lib/server/registrations.ts';
 import { registrationState } from '#lib/events.ts';
 
-export const load: PageServerLoad = async ({ locals, parent }) => {
-	const [events, registrations, { status }] = await Promise.all([
+export const load: PageServerLoad = async ({ locals }) => {
+	const [events, registrations] = await Promise.all([
 		memberEvents(),
-		registrationsOf(locals.user!.id),
-		parent()
+		registrationsOf(locals.user!.id)
 	]);
 	// The registration that still stands for each event (a rejected one lets them try again).
 	const mine = new Map(
@@ -20,8 +19,6 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 			seatsLeft: e.seats ? Math.max(0, e.seats - e.taken) : null,
 			mine: mine.get(e.id) ?? null
 		})),
-		registrations,
-		// Expired members see the events but pay the regular fee until they renew.
-		memberPrice: status.state !== 'expired'
+		registrations
 	};
 };

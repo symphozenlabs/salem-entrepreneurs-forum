@@ -69,6 +69,13 @@
 	</div>
 </div>
 
+{#if data.byTicket.length}
+	<p class="mt-4 text-sm text-stone-muted">
+		{data.byTicket.map((t) => `${t.name}: ${t.n}`).join(' · ')}
+		<span class="text-xs">(confirmed and waiting)</span>
+	</p>
+{/if}
+
 {#if form?.done}<p
 		class="mt-6 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
 		role="status"
@@ -101,6 +108,10 @@
 							{#if r.isMember}<span
 									class="rounded-full bg-ink-900 px-2 py-0.5 text-[0.7rem] text-brass-200"
 									>Member</span
+								>{:else if r.saysMember}<span
+									class="rounded-full bg-brass-200 px-2 py-0.5 text-[0.7rem] text-brass-600"
+									title="Their mobile number and email don’t match any member"
+									>Says member — not found</span
 								>{/if}
 							<span class="rounded-full px-2 py-0.5 text-[0.7rem] {badge[r.status]}"
 								>{statusText[r.status] ?? r.status}</span
@@ -115,7 +126,11 @@
 						</p>
 					</div>
 					<div class="text-right">
+						{#if r.ticket}<p class="text-sm font-semibold">{r.ticket}</p>{/if}
 						<p class="display text-2xl">{r.amount ? rupees(r.amount) : 'Free'}</p>
+						{#if r.coupon}<p class="text-xs text-emerald-800">
+								Coupon <span class="font-mono">{r.coupon}</span> · {rupees(r.discount)} off
+							</p>{/if}
 						{#if r.utr}<p class="font-mono text-sm">UTR {r.utr}</p>{/if}
 						{#if r.hasProof && r.paymentId}<a
 								href="/admin/proof/{r.paymentId}"
