@@ -86,6 +86,8 @@
 			payment={data.payment}
 			note={data.note}
 			qrs={data.qrs}
+			tickets={data.tickets}
+			hasCoupons={data.hasCoupons}
 			{values}
 			{errors}
 			onsuccess={() => top.scrollIntoView({ behavior: 'smooth', block: 'start' })}

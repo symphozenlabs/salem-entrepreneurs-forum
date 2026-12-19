@@ -24,9 +24,14 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		: all.some((r) => r.status === 'pending')
 			? 'pending'
 			: 'confirmed';
+	// Seats held per ticket type, by the name it had when they registered.
+	const held = new Map<string, number>();
+	for (const r of all)
+		if (r.ticket && r.status !== 'rejected') held.set(r.ticket, (held.get(r.ticket) ?? 0) + 1);
 	const count = (s: string) => all.filter((r) => r.status === s).length;
 	return {
 		event: ev,
+		byTicket: [...held].map(([name, n]) => ({ name, n })),
 		show,
 		...(({ items, pager }) => ({ registrations: items, pager }))(
 			paginate(show === 'all' ? all : all.filter((r) => r.status === show), url, 25)

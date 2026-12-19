@@ -23,6 +23,17 @@ export async function seatsTaken(eventId: number) {
 	return row.n;
 }
 
+/** How many registrations hold a seat with this coupon code. */
+export async function couponUses(eventId: number, code: string) {
+	const [row] = await db
+		.select({ n: sql<number>`count(*)::int` })
+		.from(eventRegistration)
+		.where(
+			and(eq(eventRegistration.eventId, eventId), eq(eventRegistration.coupon, code), holdsSeat)
+		);
+	return row.n;
+}
+
 /** Per-event counts for the admin's event list. */
 export async function registrationCounts() {
 	const rows = await db
@@ -77,6 +88,12 @@ export async function register(
 		phone: string;
 		answers: Answer[];
 		amount: number;
+		ticket: string;
+		coupon: string | null;
+		/** How many registrations may use the coupon; null = no limit. */
+		couponLimit: number | null;
+		discount: number;
+		saysMember: boolean | null;
 		userId: string | null;
 		utr: string | null;
 		proof: StoredImage | null;
@@ -95,9 +112,11 @@ export async function register(
 				// Inserts only while a seat is free, the email isn't registered and the UTR is unused.
 				const insertRegistration = d.execute(sql`
 					insert into ${eventRegistration}
-						(event_id, code, name, email, phone, answers, amount, user_id, status, reviewed_at)
+						(event_id, code, name, email, phone, answers, amount, ticket, coupon, discount, says_member,
+							user_id, status, reviewed_at)
 					select ${event.id}, ${candidate}, ${input.name}, ${input.email}, ${input.phone},
-						${JSON.stringify(input.answers)}::jsonb, ${input.amount}::int, ${input.userId},
+						${JSON.stringify(input.answers)}::jsonb, ${input.amount}::int, ${input.ticket},
+						${input.coupon}, ${input.discount}::int, ${input.saysMember}::boolean, ${input.userId},
 						${free ? 'confirmed' : 'pending'}, ${free ? sql`now()` : sql`null`}
 					from ${event}
 					where ${event.id} = ${ev.id}
@@ -107,6 +126,13 @@ export async function register(
 						and not exists (select 1 from ${eventRegistration}
 							where ${eventRegistration.eventId} = ${ev.id} and ${eventRegistration.email} = ${input.email}
 							and ${eventRegistration.status} <> 'rejected')
+						${
+							input.coupon && input.couponLimit !== null
+								? sql`and (select count(*) from ${eventRegistration}
+							where ${eventRegistration.eventId} = ${ev.id} and ${eventRegistration.coupon} = ${input.coupon}
+							and ${eventRegistration.status} in ('pending', 'confirmed')) < ${input.couponLimit}::int`
+								: sql``
+						}
 						${utr ? sql`and not exists (select 1 from ${payment} where ${payment.utr} = ${utr} and ${payment.status} <> 'rejected')` : sql``}
 					returning id, code`);
 				if (!utr) return [lock, insertRegistration];
@@ -143,6 +169,16 @@ export async function register(
 				error: 'This transaction ID has already been used. Check it in your UPI app.',
 				field: 'utr'
 			};
+		if (
+			input.coupon &&
+			input.couponLimit !== null &&
+			(await couponUses(ev.id, input.coupon)) >= input.couponLimit
+		)
+			return {
+				error:
+					'This coupon has just been used the maximum number of times. If you’ve already paid, please WhatsApp the secretariat.',
+				field: 'coupon'
+			};
 		return { error: 'Sorry — the event just filled up.' };
 	}
 
@@ -165,8 +201,8 @@ export async function register(
 			email: input.email,
 			title: free ? `You're registered: ${ev.title}` : `Registration received: ${ev.title}`,
 			message: free
-				? `Your seat is confirmed.\n\n${ev.title}\n${when(ev)}\n${ev.venue}\n\nReference: ${code}`
-				: `We've received your registration and payment of ${rupees(input.amount)} (UTR ${utr}). We'll confirm your seat once the payment is verified.\n\n${ev.title}\n${when(ev)}\n${ev.venue}\n\nReference: ${code}`
+				? `Your seat is confirmed.\n\n${ev.title}\n${when(ev)}\n${ev.venue}\nTicket: ${input.ticket}\n\nReference: ${code}`
+				: `We've received your registration and payment of ${rupees(input.amount)} (UTR ${utr}). We'll confirm your seat once the payment is verified.\n\n${ev.title}\n${when(ev)}\n${ev.venue}\nTicket: ${input.ticket}\n\nReference: ${code}`
 		})
 	);
 	return { code, confirmed: free };
@@ -178,6 +214,7 @@ export async function registrationsOf(userId: string) {
 		.select({
 			id: eventRegistration.id,
 			code: eventRegistration.code,
+			ticket: eventRegistration.ticket,
 			amount: eventRegistration.amount,
 			status: eventRegistration.status,
 			note: eventRegistration.note,
@@ -208,6 +245,10 @@ export async function registrationsFor(eventId: number, status?: string) {
 			phone: eventRegistration.phone,
 			answers: eventRegistration.answers,
 			amount: eventRegistration.amount,
+			ticket: eventRegistration.ticket,
+			coupon: eventRegistration.coupon,
+			discount: eventRegistration.discount,
+			saysMember: eventRegistration.saysMember,
 			status: eventRegistration.status,
 			note: eventRegistration.note,
 			isMember: sql<boolean>`${eventRegistration.userId} is not null`,

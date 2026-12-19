@@ -117,11 +117,10 @@
 					</div>
 					<div class="text-right">
 						<p class="display text-2xl">{rupees(p.amount)}</p>
-						{#if p.purpose === 'event' && p.eventFee !== null && p.amount < p.eventFee}
-							<p class="text-xs text-emerald-800">
-								Member price · regular <span class="line-through">{rupees(p.eventFee)}</span>
-							</p>
-						{/if}
+						{#if p.ticket}<p class="text-xs text-stone-muted">{p.ticket}</p>{/if}
+						{#if p.coupon}<p class="text-xs text-emerald-800">
+								Coupon <span class="font-mono">{p.coupon}</span> · {rupees(p.discount ?? 0)} off
+							</p>{/if}
 						<p class="font-mono text-sm">UTR {p.utr}</p>
 						{#if p.hasProof}
 							<a

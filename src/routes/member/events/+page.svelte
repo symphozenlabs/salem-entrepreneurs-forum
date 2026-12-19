@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { BadgeCheck, CalendarDays, MapPin } from '@lucide/svelte';
+	import { CalendarDays, MapPin } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 	import { rupees } from '#lib/content.ts';
 	import {
-		benefitLines,
 		coverUrl,
 		eventDay,
 		eventMonth,
@@ -11,6 +10,8 @@
 		eventTimeRange,
 		isPast
 	} from '#lib/events.ts';
+
+	import { ticketsOf } from '#lib/tickets.ts';
 
 	let { data }: PageProps = $props();
 
@@ -35,25 +36,15 @@
 <p class="eyebrow text-brass-600">Events</p>
 <h1 class="display mt-2 text-4xl">Member events</h1>
 <p class="mt-2 max-w-2xl text-sm text-stone-muted">
-	Upcoming forum events with a member price. Register and pay here — your seat is confirmed once the
-	secretariat verifies the payment.
+	Upcoming forum events. Register and pay here — your seat is confirmed once the secretariat
+	verifies the payment.
 </p>
-
-{#if !data.memberPrice}
-	<p class="mt-6 rounded-md bg-laterite-500/10 px-4 py-3 text-sm text-laterite-500">
-		Your membership has expired, so you’d pay the regular price.
-		<a href="/member/membership" class="font-semibold underline">Renew</a> to get member prices.
-	</p>
-{/if}
 
 {#if data.events.length}
 	<ul class="mt-8 grid gap-5 xl:grid-cols-2">
 		{#each data.events as e (e.id)}
 			{@const cover = coverUrl(e)}
-			{@const memberFee = e.memberFee ?? e.fee}
-			{@const included = benefitLines(
-				data.memberPrice && e.memberFee !== null ? e.memberFeeDetails : e.feeDetails
-			)}
+			{@const tickets = ticketsOf(e)}
 			<li class="flex flex-col overflow-hidden rounded-lg border border-ink-900/10 bg-white">
 				{#if cover}
 					<img src={cover} alt="" class="aspect-[16/7] w-full object-cover" loading="lazy" />
@@ -89,20 +80,14 @@
 						class="mt-auto flex flex-wrap items-end justify-between gap-4 border-t border-ink-900/10 pt-4"
 					>
 						<div>
-							<p class="flex items-center gap-1 text-xs font-semibold text-emerald-800">
-								<BadgeCheck class="size-3.5" /> Member price
-							</p>
-							<p class="mt-0.5 flex items-baseline gap-2">
-								<span class="display text-2xl">{price(memberFee)}</span>
-								{#if e.fee > memberFee}
-									<span class="text-sm text-stone-muted line-through">{rupees(e.fee)}</span>
-								{/if}
-							</p>
-							{#if included.length}
-								<ul class="mt-2 space-y-0.5 text-xs text-ink-800">
-									{#each included as item, i (i)}<li>✓ {item}</li>{/each}
-								</ul>
-							{/if}
+							<ul class="space-y-1 text-sm">
+								{#each tickets as t (t.id)}
+									<li class="flex items-baseline gap-2">
+										<span class="display text-xl">{price(t.price)}</span>
+										<span class="text-stone-muted">{t.name}</span>
+									</li>
+								{/each}
+							</ul>
 							{#if e.seatsLeft !== null && e.state === 'open'}
 								<p class="text-xs text-stone-muted">
 									{e.seatsLeft} seat{e.seatsLeft === 1 ? '' : 's'} left
@@ -121,7 +106,7 @@
 							</div>
 						{:else if e.state === 'open'}
 							<a href="/member/events/{e.slug}" class="btn-primary"
-								>{(data.memberPrice ? memberFee : e.fee) ? 'Register & pay' : 'Register'}</a
+								>{tickets.some((t) => t.price) ? 'Register & pay' : 'Register'}</a
 							>
 						{:else}
 							<span class="text-sm font-semibold text-stone-muted">{closedText[e.state]}</span>
@@ -135,7 +120,7 @@
 	<p
 		class="mt-8 rounded-lg border border-dashed border-ink-900/20 bg-white px-6 py-12 text-center text-sm text-stone-muted"
 	>
-		No member events coming up right now. <a href="/events" class="font-semibold text-brass-600"
+		No events to register for right now. <a href="/events" class="font-semibold text-brass-600"
 			>See all forum events</a
 		>
 	</p>
@@ -150,7 +135,9 @@
 					<div class="min-w-0">
 						<p class="font-medium">{r.title}</p>
 						<p class="text-stone-muted">
-							{eventShortDate(r.startsAt)}{isPast(r) ? ' · over' : ''} · {price(r.amount)}
+							{eventShortDate(r.startsAt)}{isPast(r) ? ' · over' : ''}{r.ticket
+								? ` · ${r.ticket}`
+								: ''} · {price(r.amount)}
 							{#if r.utr}· UTR <span class="font-mono">{r.utr}</span>{/if} · ref
 							<span class="font-mono">{r.code}</span>
 						</p>

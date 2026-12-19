@@ -4,6 +4,8 @@
 	import { categories, registrationModes } from '#lib/events.ts';
 	import { DEFAULT_FORUM, STATE_FORUM, forumList } from '#lib/forums.ts';
 	import FormBuilder from '#lib/components/admin/FormBuilder.svelte';
+	import TicketBuilder from '#lib/components/admin/TicketBuilder.svelte';
+	import CouponBuilder from '#lib/components/admin/CouponBuilder.svelte';
 	import DateTimePicker from '#lib/components/admin/DateTimePicker.svelte';
 	import { shrinkImageInput } from '#lib/image.ts';
 
@@ -283,82 +285,6 @@
 							{errors.registrationClosesAt}
 						</p>{/if}
 				</div>
-				<label class="block" class:hidden={registration !== 'form'}>
-					<span class="field-label">Fee (₹)</span>
-					<input
-						name="fee"
-						inputmode="numeric"
-						value={values.fee ?? '0'}
-						class="field-input"
-						placeholder="0"
-					/>
-					<span class="mt-1.5 block text-xs text-stone-muted"
-						>0 = free; free registrations are confirmed straight away.</span
-					>
-					{#if errors.fee}<p class="field-error">{errors.fee}</p>{/if}
-					<span class="field-label mt-4">What the fee includes</span>
-					<textarea
-						name="feeDetails"
-						rows="3"
-						maxlength="1000"
-						class="field-input"
-						placeholder={'One per line, e.g.\nConclave entry\nNetworking tea'}
-						>{values.feeDetails ?? ''}</textarea
-					>
-					{#if errors.feeDetails}<p class="field-error">{errors.feeDetails}</p>{/if}
-				</label>
-				<label class="block" class:hidden={registration !== 'form'}>
-					<span class="field-label">Member fee (₹)</span>
-					<input
-						name="memberFee"
-						inputmode="numeric"
-						value={values.memberFee ?? ''}
-						class="field-input"
-						placeholder="Same as fee"
-					/>
-					<span class="mt-1.5 block text-xs text-stone-muted"
-						>Optional, and can be higher than the fee (e.g. members get lunch or full-day access).
-						Setting it (0 = free for members) also lists the event under Events in the member
-						portal, where members register and pay.</span
-					>
-					{#if errors.memberFee}<p class="field-error">{errors.memberFee}</p>{/if}
-					<span class="field-label mt-4">What the member fee includes</span>
-					<textarea
-						name="memberFeeDetails"
-						rows="3"
-						maxlength="1000"
-						class="field-input"
-						placeholder={'One per line, e.g.\nFull-day access\nMembers’ lunch'}
-						>{values.memberFeeDetails ?? ''}</textarea
-					>
-					{#if errors.memberFeeDetails}<p class="field-error">{errors.memberFeeDetails}</p>{/if}
-				</label>
-				<fieldset class="sm:col-span-2" class:hidden={registration !== 'form'}>
-					<legend class="field-label">When a member registers</legend>
-					<div class="mt-2 grid gap-2 sm:grid-cols-2">
-						{#each [['choose', 'Members choose either ticket', 'They see both prices (e.g. ₹799 entry and the member package) and pick one.'], ['member', 'Members pay the member fee', 'Members only see the member price. Everyone else pays the fee.']] as [v, l, hint] (v)}
-							<label
-								class="flex cursor-pointer items-start gap-3 rounded-md border border-ink-900/10 bg-white p-3 text-sm has-[:checked]:border-brass-500 has-[:checked]:bg-brass-200/30"
-							>
-								<input
-									type="radio"
-									name="memberChoice"
-									value={v}
-									checked={(values.memberChoice || 'choose') === v}
-									class="mt-0.5"
-								/>
-								<span>
-									<span class="block font-semibold">{l}</span>
-									<span class="block text-xs text-stone-muted">{hint}</span>
-								</span>
-							</label>
-						{/each}
-					</div>
-					<p class="mt-1.5 text-xs text-stone-muted">
-						Applies when a member fee is set. Members are checked by sign-in, or by their mobile
-						number or email.
-					</p>
-				</fieldset>
 				{#if registration === 'whatsapp'}
 					<p class="self-end text-sm text-stone-muted">
 						“Reserve a seat” opens WhatsApp with the secretariat.
@@ -366,7 +292,13 @@
 				{/if}
 			</div>
 
-			<div class:hidden={registration !== 'form'}>
+			<div class="space-y-6" class:hidden={registration !== 'form'}>
+				<TicketBuilder value={values.tickets} error={errors.tickets} />
+				<CouponBuilder
+					value={values.coupons}
+					ask={values.askMember !== 'off'}
+					error={errors.coupons}
+				/>
 				<FormBuilder value={values.formFields ?? '[]'} error={errors.formFields} />
 			</div>
 		</fieldset>

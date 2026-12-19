@@ -1,11 +1,12 @@
 // Registering for an event through our own form, shared by the public register page
-// and the member portal. Active members pay the member fee when the event has one.
+// and the member portal. Everyone chooses from the same tickets; saying they're a member
+// only lets them use a coupon code.
 import { fail } from '@sveltejs/kit';
 import { and, eq, gt, ne, or, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import { eventRegistration, memberProfile, user } from '#lib/server/db/schema.ts';
-import type { eventBySlug } from '#lib/server/events.ts';
-import { register, seatsTaken } from '#lib/server/registrations.ts';
+import { couponsOf, type eventBySlug } from '#lib/server/events.ts';
+import { couponUses, register, seatsTaken } from '#lib/server/registrations.ts';
 import type { getMe } from '#lib/server/network.ts';
 import { getPayment } from '#lib/server/settings.ts';
 import { upiQrSvg } from '#lib/server/qr.ts';
@@ -13,30 +14,60 @@ import { readImage } from '#lib/server/uploads.ts';
 import { isEmail } from '#lib/server/admin.ts';
 import { registrationState } from '#lib/events.ts';
 import { cleanFields, readAnswers } from '#lib/forms.ts';
+import { couponCode, couponDiscount, ticketsOf } from '#lib/tickets.ts';
 import { cleanUtr, isUtr, phoneDigits } from '#lib/membership.ts';
 
 type Ev = NonNullable<Awaited<ReturnType<typeof eventBySlug>>>;
 type Me = NonNullable<Awaited<ReturnType<typeof getMe>>>;
 
-/** What the registrant pays, and the questions they answer. Expired members pay the regular fee. */
+// An event's own "Are you an SEF member?" question, from before the form asked it itself.
+const asksMember = /^are you an?\b.*\bmember\b/i;
+
+/** The tickets, the questions they answer, and the active member registering, if signed in. */
 export function signup(ev: Ev, member: Me | undefined) {
 	const activeMember = !!member && member.expiresAt > new Date();
 	return {
 		ev,
 		member: activeMember ? member : undefined,
-		amount: activeMember && ev.memberFee !== null ? ev.memberFee : ev.fee,
-		fields: cleanFields(ev.formFields).fields
+		tickets: ticketsOf(ev),
+		fields: cleanFields(ev.formFields).fields.filter(
+			(f) => !(ev.askMember && f.type === 'yesno' && asksMember.test(f.label))
+		)
 	};
 }
 
 export type Signup = ReturnType<typeof signup>;
 
-/**
- * The prices on offer. With a member fee, members choose between the regular entry and the
- * member package (both shown); everyone else gets the regular entry.
- */
-export const ticketPrice = (ev: Ev, ticket: string) =>
-	ticket === 'member' && ev.memberFee !== null ? ev.memberFee : ev.fee;
+const COUPON_UNKNOWN = 'That coupon code isn’t valid for this event.';
+const COUPON_USED_UP = 'This coupon has been used the maximum number of times.';
+
+/** A ticket's price with a coupon applied, or why the code can't be used. */
+export async function priceWithCoupon(ev: Ev, price: number, typed: string) {
+	const code = couponCode(typed);
+	const coupon = (await couponsOf(ev.id)).find((c) => c.code === code);
+	if (!coupon) return { error: COUPON_UNKNOWN };
+	if (coupon.limit !== null && (await couponUses(ev.id, code)) >= coupon.limit)
+		return { error: COUPON_USED_UP };
+	const discount = couponDiscount(coupon, price);
+	return { coupon, discount, amount: price - discount };
+}
+
+const paymentNote = (ev: Ev) => `SEF event ${ev.slug}`.slice(0, 50);
+
+/** What the form shows after "Apply": the new amount and a payment QR for it. */
+export async function couponQuote({ ev, tickets }: Signup, ticketId: string, typed: string) {
+	const ticket = tickets.find((t) => t.id === ticketId);
+	if (!ticket) return { error: 'Choose a ticket first.' };
+	if (!ev.askMember) return { error: COUPON_UNKNOWN };
+	const r = await priceWithCoupon(ev, ticket.price, typed);
+	if ('error' in r) return { error: r.error };
+	return {
+		code: r.coupon.code,
+		discount: r.discount,
+		amount: r.amount,
+		qrSvg: r.amount > 0 ? await upiQrSvg(await getPayment(), r.amount, paymentNote(ev)) : null
+	};
+}
 
 /** An active member with this mobile number or email, for a member who hasn't signed in. */
 async function activeMemberByContact(phone: string, email: string) {
@@ -61,20 +92,20 @@ async function activeMemberByContact(phone: string, email: string) {
 }
 
 /** Everything the registration form needs to show. */
-export async function signupPageData({ ev, member, amount, fields }: Signup) {
-	const taken = await seatsTaken(ev.id);
-	const prices = [ev.fee, ...(ev.memberFee !== null ? [ev.memberFee] : [])];
-	const payment = prices.some((p) => p > 0) ? await getPayment() : null;
-	const note = `SEF event ${ev.slug}`.slice(0, 50);
-	const qr = async (n: number) => (payment && n > 0 ? upiQrSvg(payment, n, note) : null);
+export async function signupPageData({ ev, member, tickets, fields }: Signup) {
+	const [taken, coupons] = await Promise.all([seatsTaken(ev.id), couponsOf(ev.id)]);
+	const payment = tickets.some((t) => t.price > 0) ? await getPayment() : null;
+	const note = paymentNote(ev);
+	const qrs: Record<string, string | null> = {};
+	for (const t of tickets)
+		qrs[t.id] = payment && t.price > 0 ? await upiQrSvg(payment, t.price, note) : null;
 	return {
-		qrs: {
-			regular: await qr(ev.fee),
-			member: ev.memberFee !== null ? await qr(ev.memberFee) : null
-		},
 		event: ev,
 		fields,
-		amount,
+		tickets,
+		qrs,
+		// Whether there are codes at all; the codes themselves stay on the server.
+		hasCoupons: coupons.length > 0,
 		isMember: !!member,
 		prefill: member ? { name: member.name, email: member.email, phone: member.phone } : null,
 		state: registrationState(ev, taken),
@@ -108,7 +139,7 @@ export async function myRegistration(eventId: number, userId: string) {
  * member registers as themselves: name, email and phone come from their profile, not the form.
  */
 export async function submitSignup(
-	{ ev, member, fields }: Signup,
+	{ ev, member, tickets, fields }: Signup,
 	request: Request,
 	identity?: { userId: string; name: string; email: string; phone: string }
 ) {
@@ -156,32 +187,28 @@ export async function submitSignup(
 	}
 	if (Object.keys(fieldErrors).length) return fail(400, { values, errors: fieldErrors });
 
-	// Members choose a ticket; anyone else pays the regular fee. A member who hasn't signed in
-	// is checked against the member list by mobile number or email.
-	const claimsMember = !!member || data.get('memberAnswer') === 'yes';
 	const ticket =
-		ev.memberFee === null
-			? 'regular'
-			: ev.memberChoice
-				? data.get('ticket') === 'member'
-					? 'member'
-					: 'regular'
-				: claimsMember
-					? 'member'
-					: 'regular';
-	let memberId = member?.id ?? null;
-	if (ticket === 'member' && !memberId) {
-		memberId = await activeMemberByContact(phone, email);
-		if (!memberId)
-			return fail(400, {
-				values,
-				errors: {
-					ticket:
-						'We couldn’t find an active member with this mobile number or email. Use the ones you registered with, sign in as a member, or choose the regular entry.'
-				}
-			});
+		tickets.find((t) => t.id === data.get('ticket')) ??
+		(tickets.length === 1 ? tickets[0] : undefined);
+	if (!ticket) return fail(400, { values, errors: { ticket: 'Choose a ticket.' } });
+
+	// Being a member doesn't change the price: it only lets them use a coupon code.
+	const answer = String(data.get('memberAnswer') ?? '');
+	if (ev.askMember && !member && answer !== 'yes' && answer !== 'no')
+		return fail(400, { values, errors: { memberAnswer: 'Choose Yes or No.' } });
+	const saysMember = ev.askMember ? !!member || answer === 'yes' : null;
+	const typedCoupon = saysMember ? couponCode(data.get('coupon')) : '';
+	let amount = ticket.price;
+	let discount = 0;
+	let couponLimit: number | null = null;
+	if (typedCoupon) {
+		const priced = await priceWithCoupon(ev, ticket.price, typedCoupon);
+		if ('error' in priced) return fail(400, { values, errors: { coupon: priced.error! } });
+		({ amount, discount } = priced);
+		couponLimit = priced.coupon.limit;
 	}
-	const amount = ticketPrice(ev, ticket);
+	// Someone who says they're a member is linked to their record when it can be found.
+	const memberId = member?.id ?? (saysMember ? await activeMemberByContact(phone, email) : null);
 	if (amount > 0 && !isUtr(utr))
 		return fail(400, {
 			values,
@@ -194,6 +221,11 @@ export async function submitSignup(
 		phone,
 		answers,
 		amount,
+		ticket: ticket.name,
+		coupon: typedCoupon || null,
+		couponLimit,
+		discount,
+		saysMember,
 		userId: identity?.userId ?? memberId,
 		utr: amount > 0 ? utr : null,
 		proof: amount > 0 ? proof : null

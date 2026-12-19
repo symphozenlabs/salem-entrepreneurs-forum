@@ -88,6 +88,8 @@
 				payment={data.payment}
 				note={data.note}
 				qrs={data.qrs}
+				tickets={data.tickets}
+				hasCoupons={data.hasCoupons}
 				{values}
 				{errors}
 				onsuccess={() => scrollIntoViewTop(section)}

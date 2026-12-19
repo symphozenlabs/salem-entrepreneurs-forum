@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { cleanCoupons, cleanTickets, type Coupon } from '#lib/tickets.ts';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { DEFAULT_FORUM, STATE_FORUM, isForumId, type ForumId } from '#lib/forums.ts';
 import { db } from '#lib/server/db/index.ts';
 import { event, eventCover, eventRegistration } from '#lib/server/db/schema.ts';
@@ -29,7 +30,8 @@ const columns = {
 	memberFee: event.memberFee,
 	feeDetails: event.feeDetails,
 	memberFeeDetails: event.memberFeeDetails,
-	memberChoice: event.memberChoice,
+	tickets: event.tickets,
+	askMember: event.askMember,
 	registrationClosesAt: event.registrationClosesAt,
 	forum: event.forum,
 	coverVersion: sql<number | null>`floor(extract(epoch from ${eventCover.updatedAt}))::int`,
@@ -61,14 +63,10 @@ export async function pastEvents(limit = 50, forum?: ForumId): Promise<PublicEve
 		.limit(limit);
 }
 
-/** Published events that take registrations through our form at a member price. */
-const forMembers = and(
-	eq(event.published, true),
-	eq(event.registration, 'form'),
-	isNotNull(event.memberFee)
-);
+/** Published events that take registrations through our form. */
+const forMembers = and(eq(event.published, true), eq(event.registration, 'form'));
 
-/** Events shown in the member portal: member-priced, not yet started. */
+/** Events members can register for in the member portal: not yet started. */
 export async function memberEvents(): Promise<PublicEvent[]> {
 	return withCover()
 		.where(and(forMembers, gt(event.startsAt, new Date())))
@@ -122,12 +120,23 @@ export async function allEvents() {
 		.orderBy(desc(event.startsAt));
 }
 
+/** An event's coupon codes, for the server to check; never part of a page's data. */
+export async function couponsOf(eventId: number): Promise<Coupon[]> {
+	const [row] = await db
+		.select({ coupons: event.coupons })
+		.from(event)
+		.where(eq(event.id, eventId));
+	return Array.isArray(row?.coupons) ? (row.coupons as Coupon[]) : [];
+}
+
+/** One event with everything the admin edits, coupon codes included: admin pages only. */
 export async function eventById(id: number) {
 	const [row] = await db
 		.select({
 			...columns,
 			published: event.published,
-			formFields: event.formFields
+			formFields: event.formFields,
+			coupons: event.coupons
 		})
 		.from(event)
 		.leftJoin(eventCover, eq(eventCover.eventId, event.id))
@@ -213,12 +222,6 @@ export async function parseEventForm(data: FormData) {
 	const registration = str(data, 'registration') || 'whatsapp';
 	const forumPicked = str(data, 'forum') || DEFAULT_FORUM;
 	if (forumPicked !== 'all' && !isForumId(forumPicked)) errors.forum = 'Choose a forum.';
-	const money = (key: string) => {
-		const v = str(data, key).replace(/[₹,\s]/g, '');
-		return v === '' ? null : Number(v);
-	};
-	const fee = money('fee') ?? 0;
-	const memberFee = money('memberFee');
 	const closesRaw = str(data, 'registrationClosesAt');
 	const registrationClosesAt = closesRaw ? fromLocalInput(closesRaw) : null;
 	let formFields: ReturnType<typeof cleanFields>['fields'] = [];
@@ -228,16 +231,17 @@ export async function parseEventForm(data: FormData) {
 	// The form's settings are kept even while another way to register is chosen, so
 	// switching back doesn't lose them; they're only checked strictly when in use.
 	const strict = registration === 'form';
-	const feeOk = Number.isInteger(fee) && fee >= 0 && fee <= 10_000_000;
-	// The member fee may be lower or higher than the fee (e.g. members get lunch and full-day access).
-	const memberFeeOk =
-		memberFee === null ||
-		(Number.isInteger(memberFee) && memberFee >= 0 && memberFee <= 10_000_000);
-	if (strict && !feeOk) errors.fee = 'Enter the fee in whole rupees (0 for free).';
-	if (strict && !memberFeeOk)
-		errors.memberFee = 'Enter the member fee in whole rupees (0 for free), or leave it empty.';
-	for (const k of ['feeDetails', 'memberFeeDetails'] as const)
-		if (str(data, k).length > 1000) errors[k] = 'Keep this under 1000 characters.';
+	const list = (key: string): unknown => {
+		try {
+			return JSON.parse(str(data, key) || '[]');
+		} catch {
+			return [];
+		}
+	};
+	const { tickets, error: ticketError } = cleanTickets(list('tickets'));
+	const { coupons, error: couponError } = cleanCoupons(list('coupons'));
+	if (strict && ticketError) errors.tickets = ticketError;
+	if (strict && couponError) errors.coupons = couponError;
 	if (strict && closesRaw && !registrationClosesAt)
 		errors.registrationClosesAt = 'That date isn’t valid.';
 	let parsed: unknown = [];
@@ -274,11 +278,14 @@ export async function parseEventForm(data: FormData) {
 		seats,
 		registrationUrl: registrationUrl ?? null,
 		registration,
-		fee: feeOk ? fee : 0,
-		memberFee: memberFeeOk ? memberFee : null,
-		feeDetails: optional(data, 'feeDetails'),
-		memberFeeDetails: optional(data, 'memberFeeDetails'),
-		memberChoice: str(data, 'memberChoice') !== 'member',
+		// Tickets carry the prices now; `fee` keeps the lowest, and the older columns are cleared.
+		fee: tickets.length ? Math.min(...tickets.map((t) => t.price)) : 0,
+		memberFee: null,
+		feeDetails: null,
+		memberFeeDetails: null,
+		tickets,
+		coupons,
+		askMember: data.getAll('askMember').includes('on'),
 		registrationClosesAt,
 		formFields,
 		forum: forumPicked,

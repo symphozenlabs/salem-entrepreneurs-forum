@@ -4,6 +4,7 @@
 	import { BadgeCheck } from '@lucide/svelte';
 	import { rupees } from '#lib/content.ts';
 	import { benefitLines } from '#lib/events.ts';
+	import { ticketPrice, type Ticket } from '#lib/tickets.ts';
 	import { activeForum } from '#lib/forum.svelte.ts';
 	import { shrinkImageInput } from '#lib/image.ts';
 	import type { FormField } from '#lib/forms.ts';
@@ -12,14 +13,10 @@
 	import PaymentPanel from '#lib/components/PaymentPanel.svelte';
 
 	type Props = {
-		event: {
-			slug: string;
-			fee: number;
-			memberFee: number | null;
-			feeDetails: string | null;
-			memberFeeDetails: string | null;
-			memberChoice: boolean;
-		};
+		event: { slug: string; askMember: boolean };
+		tickets: Ticket[];
+		/** Whether the event has coupon codes (the codes themselves never reach the page). */
+		hasCoupons: boolean;
 		fields: FormField[];
 		isMember: boolean;
 		prefill: { name: string; email: string; phone: string } | null;
@@ -27,7 +24,7 @@
 		payment: PaymentInfo | null;
 		note: string;
 		/** The payment QR for each ticket's price. */
-		qrs: { regular: string | null; member: string | null };
+		qrs: Record<string, string | null>;
 		values: Record<string, string | string[]>;
 		errors: Record<string, string>;
 		/** Member portal: name, email and phone come from the profile and aren't asked for. */
@@ -37,6 +34,8 @@
 	};
 	let {
 		event: e,
+		tickets,
+		hasCoupons,
 		fields,
 		isMember,
 		prefill,
@@ -55,36 +54,79 @@
 	let root: HTMLElement;
 
 	const val = (k: 'name' | 'email' | 'phone') => String(values[k] ?? prefill?.[k] ?? '');
-	/** With a member fee, members choose a ticket; everyone else gets the regular entry. */
-	const hasTiers = $derived(e.memberFee !== null);
 	const short = $derived(activeForum().brand.short);
+
 	// Seeded once from the page (and from a submission that needs fixing), then the person's choice.
-	let memberAnswer = $state(untrack(() => (isMember ? 'yes' : String(values.memberAnswer ?? ''))));
-	let ticket = $state(untrack(() => String(values.ticket ?? (isMember ? 'member' : 'regular'))));
-	const asMember = $derived(hasTiers && (isMember || memberAnswer === 'yes'));
-	const chosen = $derived(
-		asMember && (!e.memberChoice || ticket === 'member') ? 'member' : 'regular'
+	let ticketId = $state(
+		untrack(() => String(values.ticket ?? (tickets.length === 1 ? tickets[0].id : '')))
 	);
-	const price = $derived(chosen === 'member' ? (e.memberFee ?? e.fee) : e.fee);
-	const qrSvg = $derived(chosen === 'member' ? qrs.member : qrs.regular);
-	const included = $derived(benefitLines(chosen === 'member' ? e.memberFeeDetails : e.feeDetails));
-	const tiers = $derived([
-		{ key: 'regular', label: 'Entry', price: e.fee, items: benefitLines(e.feeDetails) },
-		{
-			key: 'member',
-			label: 'Member package',
-			price: e.memberFee ?? 0,
-			items: benefitLines(e.memberFeeDetails)
+	let memberAnswer = $state(untrack(() => (isMember ? 'yes' : String(values.memberAnswer ?? ''))));
+	const ticket = $derived(tickets.find((t) => t.id === ticketId));
+
+	// ---- Coupon: offered to members, and checked by the server before it counts. ----
+	const offerCoupon = $derived(
+		e.askMember && hasCoupons && memberAnswer === 'yes' && !!ticket && ticket.price > 0
+	);
+	type Quote = { code: string; discount: number; amount: number; qrSvg: string | null };
+	let typed = $state('');
+	let quote = $state.raw<(Quote & { ticketId: string }) | null>(null);
+	let couponProblem = $state('');
+	let checking = $state(false);
+	// A quote only counts for the ticket it was worked out for.
+	const applied = $derived(offerCoupon && quote?.ticketId === ticketId ? quote : null);
+	const price = $derived(applied ? applied.amount : (ticket?.price ?? 0));
+	const qrSvg = $derived(applied ? applied.qrSvg : (qrs[ticketId] ?? null));
+	const included = $derived(benefitLines(ticket?.details));
+
+	async function applyCoupon(code: string) {
+		couponProblem = '';
+		quote = null;
+		if (!code.trim()) {
+			couponProblem = 'Enter your coupon code.';
+			return;
 		}
-	]);
-	const money = (n: number) => (n ? rupees(n) : 'Free');
+		const forTicket = ticketId;
+		checking = true;
+		try {
+			const res = await fetch(`/events/${e.slug}/coupon`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ ticket: forTicket, code })
+			});
+			const r = (await res.json()) as Quote & { error?: string; message?: string };
+			if (forTicket !== ticketId) return;
+			if (res.ok) quote = { ...r, ticketId: forTicket };
+			else couponProblem = r.error ?? 'The coupon couldn’t be checked. Please try again.';
+		} catch {
+			couponProblem = 'The coupon couldn’t be checked. Check your connection and try again.';
+		} finally {
+			checking = false;
+		}
+	}
+	/** Keeps a coupon that's already applied when they switch to another ticket. */
+	function ticketChanged() {
+		const code = quote?.code;
+		couponProblem = '';
+		if (code && ticket && ticket.price > 0) applyCoupon(code);
+	}
+	function removeCoupon() {
+		quote = null;
+		typed = '';
+		couponProblem = '';
+	}
 </script>
 
 <div bind:this={root} class="grid gap-14 lg:grid-cols-[7fr_4fr]">
 	<form
 		method="POST"
 		enctype="multipart/form-data"
-		use:enhance={() => {
+		use:enhance={({ cancel }) => {
+			// A code that was typed but never applied would silently cost them the discount.
+			if (offerCoupon && !applied && typed.trim()) {
+				couponProblem = 'Press Apply to use this coupon, or clear the box.';
+				document.getElementById('coupon-code')?.focus();
+				return cancel();
+			}
 			busy = true;
 			return async ({ result, update }) => {
 				await update({ reset: false });
@@ -155,70 +197,113 @@
 				{#if errors.phone}<p class="field-error">{errors.phone}</p>{/if}
 			</label>
 		{/if}
-		{#if hasTiers}
-			{#if !isMember}
-				<fieldset class="sm:col-span-2">
-					<legend class="field-label">Are you an {short} member? *</legend>
-					<div class="mt-2 flex gap-6 text-sm">
-						{#each [['yes', 'Yes'], ['no', 'No']] as [v, l] (v)}
-							<label class="flex items-center gap-2">
-								<input
-									type="radio"
-									name="memberAnswer"
-									value={v}
-									required
-									bind:group={memberAnswer}
-									onchange={() => (ticket = v === 'yes' ? 'member' : 'regular')}
-								/>
-								{l}
-							</label>
-						{/each}
-					</div>
-				</fieldset>
-			{/if}
-			{#if asMember}
-				<fieldset class="sm:col-span-2">
-					<legend class="field-label"
-						>{e.memberChoice ? 'Choose your ticket *' : 'Your ticket'}</legend
-					>
-					<div class="mt-2 grid gap-3 sm:grid-cols-2">
-						{#each e.memberChoice ? tiers : tiers.filter((t) => t.key === 'member') as t (t.key)}
-							<label
-								class="flex cursor-pointer flex-col rounded-lg border p-4 transition-colors {ticket ===
-								t.key
-									? 'border-brass-500 bg-brass-200/30'
-									: 'border-ink-900/15 bg-white hover:border-brass-400'}"
-							>
-								<span class="flex items-center justify-between gap-3">
-									<span class="flex items-center gap-2 font-semibold">
-										{#if e.memberChoice}<input
-												type="radio"
-												name="ticket"
-												value={t.key}
-												bind:group={ticket}
-											/>{:else}<input type="hidden" name="ticket" value="member" />{/if}
-										{t.label}
-									</span>
-									<span class="display text-2xl">{money(t.price)}</span>
+		{#if tickets.length > 1}
+			<fieldset class="sm:col-span-2">
+				<legend class="field-label">Choose your ticket *</legend>
+				<div class="mt-2 grid gap-3 sm:grid-cols-2">
+					{#each tickets as t (t.id)}
+						{@const items = benefitLines(t.details)}
+						<label
+							class="flex cursor-pointer flex-col rounded-lg border p-4 transition-colors {ticketId ===
+							t.id
+								? 'border-brass-500 bg-brass-200/30'
+								: 'border-ink-900/15 bg-white hover:border-brass-400'}"
+						>
+							<span class="flex items-start justify-between gap-3">
+								<span class="flex min-w-0 items-start gap-2 font-semibold">
+									<input
+										type="radio"
+										name="ticket"
+										value={t.id}
+										required
+										bind:group={ticketId}
+										onchange={ticketChanged}
+										class="mt-1"
+									/>
+									<span class="break-words">{t.name}</span>
 								</span>
-								{#if t.items.length}
-									<ul class="mt-2 space-y-0.5 pl-6 text-sm text-ink-800">
-										{#each t.items as item, i (i)}<li>✓ {item}</li>{/each}
-									</ul>
-								{/if}
-							</label>
-						{/each}
+								<span class="display shrink-0 text-2xl">{ticketPrice(t.price)}</span>
+							</span>
+							{#if items.length}
+								<ul class="mt-2 space-y-0.5 pl-6 text-sm text-ink-800">
+									{#each items as item, i (i)}<li>✓ {item}</li>{/each}
+								</ul>
+							{/if}
+						</label>
+					{/each}
+				</div>
+				{#if errors.ticket}<p class="field-error">{errors.ticket}</p>{/if}
+			</fieldset>
+		{:else}
+			<input type="hidden" name="ticket" value={ticketId} />
+		{/if}
+
+		{#if e.askMember && !isMember}
+			<fieldset class="sm:col-span-2">
+				<legend class="field-label">Are you an {short} member? *</legend>
+				<div class="mt-2 flex gap-6 text-sm">
+					{#each [['yes', 'Yes'], ['no', 'No']] as [v, l] (v)}
+						<label class="flex items-center gap-2">
+							<input
+								type="radio"
+								name="memberAnswer"
+								value={v}
+								required
+								bind:group={memberAnswer}
+							/>
+							{l}
+						</label>
+					{/each}
+				</div>
+				{#if errors.memberAnswer}<p class="field-error">{errors.memberAnswer}</p>{/if}
+			</fieldset>
+		{/if}
+		{#if offerCoupon}
+			<div class="sm:col-span-2">
+				{#if applied}
+					<input type="hidden" name="coupon" value={applied.code} />
+					<p
+						class="flex flex-wrap items-center justify-between gap-3 rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+						role="status"
+					>
+						<span
+							>Coupon <span class="font-mono font-semibold">{applied.code}</span> applied —
+							{rupees(applied.discount)} off.</span
+						>
+						<button type="button" onclick={removeCoupon} class="font-semibold underline"
+							>Remove</button
+						>
+					</p>
+				{:else}
+					<label class="field-label" for="coupon-code"
+						>Coupon code <span class="font-normal text-stone-muted">(optional)</span></label
+					>
+					<div class="mt-1.5 flex max-w-sm gap-2">
+						<input
+							id="coupon-code"
+							bind:value={typed}
+							maxlength="24"
+							autocomplete="off"
+							autocapitalize="characters"
+							onkeydown={(ev) => {
+								if (ev.key !== 'Enter') return;
+								ev.preventDefault();
+								applyCoupon(typed);
+							}}
+							class="field-input !mt-0 min-w-0 flex-1 font-mono uppercase"
+						/>
+						<button
+							type="button"
+							disabled={checking}
+							onclick={() => applyCoupon(typed)}
+							class="btn-quiet">{checking ? 'Checking…' : 'Apply'}</button
+						>
 					</div>
-					{#if !isMember && chosen === 'member'}
-						<p class="mt-2 text-xs text-stone-muted">
-							We’ll check your membership using the mobile number or email above.
-						</p>
-					{/if}
-					{#if errors.ticket}<p class="field-error">{errors.ticket}</p>{/if}
-				</fieldset>
-			{:else}
-				<input type="hidden" name="ticket" value="regular" />
-			{/if}
+				{/if}
+				{#if couponProblem || errors.coupon}<p class="field-error" role="alert">
+						{couponProblem || errors.coupon}
+					</p>{/if}
+			</div>
 		{/if}
 
 		<FormFields {fields} {values} {errors} />
@@ -267,7 +352,7 @@
 		<div class="sm:col-span-2">
 			{#if errors.form}<p class="field-error mb-4" role="alert">{errors.form}</p>{/if}
 			<button
-				disabled={busy}
+				disabled={busy || checking}
 				class="rounded-full bg-ink-900 px-10 py-4 text-sm font-semibold tracking-wide text-ivory-100 transition-colors hover:bg-ink-700 disabled:opacity-60"
 			>
 				{busy
@@ -299,22 +384,22 @@
 		{/if}
 		{#if price > 0 && payment}
 			<PaymentPanel {payment} amount={price} {note} {qrSvg} />
-			{#if chosen === 'member'}
+			{#if applied}
 				<p class="text-sm text-emerald-800">
-					Member package (regular entry {money(e.fee)}).
-				</p>
-			{:else if hasTiers && !asMember}
-				<p class="text-sm text-stone-muted">
-					Members can choose the member package ({money(e.memberFee ?? 0)}) — answer “Yes” above.
+					{rupees(ticket?.price ?? 0)} less {rupees(applied.discount)} with your coupon.
 				</p>
 			{/if}
+		{:else if !ticket}
+			<div class="rounded-[2px] bg-ink-900 p-7 text-ivory-100">
+				<p class="eyebrow text-brass-300">Payment</p>
+				<p class="mt-4 text-sm text-ivory-200/70">
+					Choose your ticket to see the amount and the UPI code.
+				</p>
+			</div>
 		{:else}
 			<div class="rounded-[2px] bg-ink-900 p-7 text-ivory-100">
-				<p class="eyebrow text-brass-300">Entry</p>
+				<p class="eyebrow text-brass-300">{ticket.name}</p>
 				<p class="display text-brass-gradient mt-4 text-5xl">Free</p>
-				{#if chosen === 'member' && e.fee > 0}
-					<p class="mt-2 text-sm text-emerald-300">Free for members (regular {rupees(e.fee)}).</p>
-				{/if}
 				<p class="mt-4 text-sm text-ivory-200/70">
 					Your seat is confirmed as soon as you register.
 				</p>
