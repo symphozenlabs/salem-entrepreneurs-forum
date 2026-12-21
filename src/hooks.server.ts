@@ -65,6 +65,14 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	if (admin && !OPEN_ADMIN_PATHS.has(path)) {
 		if (!user) return redirect(`/admin/login?next=${next}`);
 		if (user.role !== 'admin') return new Response('Forbidden', { status: 403 });
+		// Sub admins only reach the sections they were given, form submissions included.
+		if (path !== '/admin') {
+			const [{ accessOf }, { mayOpen }] = await Promise.all([
+				import('#lib/server/admin-access.ts'),
+				import('#lib/adminSections.ts')
+			]);
+			if (!mayOpen(await accessOf(user.id), path)) return redirect('/admin?denied=1');
+		}
 	}
 	if (member) {
 		if (!user) return redirect(`/login?next=${next}`);

@@ -1,6 +1,7 @@
 import { count, eq } from 'drizzle-orm';
 import type { LayoutServerLoad } from './$types';
 import { pendingCategories } from '#lib/server/categories.ts';
+import { accessOf } from '#lib/server/admin-access.ts';
 import { db } from '#lib/server/db/index.ts';
 import {
 	contactMessage,
@@ -41,6 +42,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		pendingApplications,
 		pendingPayments,
 		pendingRedemptions,
-		pendingCategories: categories.length
+		pendingCategories: categories.length,
+		access: await accessOf(locals.user!.id)
 	};
 };

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import type { PageProps } from './$types';
 	import { eventShortDate, eventTime } from '#lib/events.ts';
 	import { rupees } from '#lib/content.ts';
@@ -41,6 +42,12 @@
 	]);
 	const when = (d: Date) => `${eventShortDate(d)}, ${eventTime(d)}`;
 </script>
+
+{#if page.url.searchParams.has('denied')}
+	<p class="mb-6 rounded-md bg-brass-200/40 px-4 py-3 text-sm text-ink-900" role="alert">
+		Your admin login doesn’t include that section. Ask the main admin if you need it.
+	</p>
+{/if}
 
 <header class="flex flex-wrap items-end justify-between gap-4">
 	<div>
