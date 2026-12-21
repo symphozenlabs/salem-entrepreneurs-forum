@@ -195,6 +195,7 @@ export const forums: Record<ForumId, Forum> = {
 			description:
 				'A private networking forum for founders, traders and manufacturers across Erode, Bhavani, Gobichettipalayam and Perundurai.'
 		},
+		logo: { light: '/brand/erode/logo-light.png', ink: '/brand/erode/logo-ink.png' },
 		// TODO: secretariat details for Erode — the shared secretariat until then.
 		contact: salem.contact,
 		// A new chapter: the 150+ is the whole network's, and says so.
