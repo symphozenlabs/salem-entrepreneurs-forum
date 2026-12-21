@@ -391,4 +391,18 @@ export const loyaltyRedemption = pgTable(
 	]
 );
 
+// ---- Admin access ------------------------------------------------------------------
+
+/**
+ * A sub admin's allowed sections (keys from src/lib/adminSections.ts). An admin without a
+ * row here has full access, including managing other admins.
+ */
+export const adminAccess = pgTable('admin_access', {
+	userId: text('user_id')
+		.primaryKey()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	sections: jsonb('sections').notNull().default([]),
+	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+});
+
 export * from './auth.schema';

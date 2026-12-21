@@ -19,10 +19,12 @@
 		X
 	} from '@lucide/svelte';
 
+	import { sectionOf } from '#lib/adminSections.ts';
+
 	let { data, children }: LayoutProps = $props();
 	let open = $state(false);
 
-	const links = $derived([
+	const allLinks = $derived([
 		{ href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
 		{
 			href: '/admin/applications',
@@ -56,6 +58,15 @@
 		{ href: '/admin/admins', label: 'Admins & account', icon: ShieldCheck }
 	]);
 
+	// Sub admins see only their sections, plus the dashboard and their own account.
+	const links = $derived(
+		allLinks
+			.filter((l) => {
+				const section = sectionOf(l.href);
+				return !section || !data.access || data.access.includes(section);
+			})
+			.map((l) => (l.href === '/admin/admins' && data.access ? { ...l, label: 'My account' } : l))
+	);
 	const active = (href: string) =>
 		page.url.pathname === href || (href !== '/admin' && page.url.pathname.startsWith(href + '/'));
 </script>
