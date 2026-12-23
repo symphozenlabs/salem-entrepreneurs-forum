@@ -4,8 +4,6 @@
 	import { Gift } from '@lucide/svelte';
 	import { eventShortDate } from '#lib/events.ts';
 	import {
-		activities,
-		entryKinds,
 		levelFor,
 		levelRange,
 		levels,
@@ -177,7 +175,7 @@
 						{#each data.history as h (h.id)}
 							<tr>
 								<td class="px-5 py-3">
-									<p class="font-medium">{entryKinds[h.kind] ?? h.kind}</p>
+									<p class="font-medium">{data.titles[h.kind] ?? h.kind}</p>
 									{#if h.note}<p class="text-xs text-stone-muted">{h.note}</p>{/if}
 									<p class="text-xs text-stone-muted sm:hidden">{eventShortDate(h.occurredAt)}</p>
 								</td>
@@ -256,7 +254,7 @@
 			<ul class="mt-1 space-y-1">
 				{#each standardActivities as k (k)}
 					<li class="flex justify-between gap-3">
-						<span>{activities[k].label}</span><span class="text-stone-muted tabular-nums"
+						<span>{data.titles[k]}</span><span class="text-stone-muted tabular-nums"
 							>+{pts(data.activityPoints[k])}</span
 						>
 					</li>

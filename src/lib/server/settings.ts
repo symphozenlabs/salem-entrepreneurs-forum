@@ -3,7 +3,12 @@ import { db } from '#lib/server/db/index.ts';
 import { siteSetting } from '#lib/server/db/schema.ts';
 import { defaultMembership, type Membership } from '#lib/content.ts';
 import type { PaymentInfo } from '#lib/membership.ts';
-import { defaultActivityPoints, type ActivityPoints } from '#lib/loyalty.ts';
+import {
+	defaultActivityPoints,
+	entryKinds,
+	standardActivities,
+	type ActivityPoints
+} from '#lib/loyalty.ts';
 
 async function read<T>(key: string): Promise<{ value: T; updatedAt: Date } | undefined> {
 	const [row] = await db
@@ -118,3 +123,22 @@ export async function getActivityPoints(): Promise<ActivityPoints> {
 	}
 }
 export const saveActivityPoints = (value: ActivityPoints) => write('activity-points', value);
+
+/**
+ * What every kind of points entry is called, with the admin's own activity titles. Entries
+ * store the activity, not its title, so a new title shows on past entries too.
+ */
+export async function getActivityTitles(): Promise<Record<string, string>> {
+	try {
+		const saved = (await read<Record<string, unknown>>('activity-titles'))?.value ?? {};
+		const own = standardActivities.flatMap((k) =>
+			typeof saved[k] === 'string' && saved[k] ? [[k, saved[k]]] : []
+		);
+		return { ...entryKinds, ...Object.fromEntries(own) };
+	} catch (e) {
+		console.error('[settings] activity titles unavailable:', e);
+		return entryKinds;
+	}
+}
+export const saveActivityTitles = (value: Record<string, string>) =>
+	write('activity-titles', value);

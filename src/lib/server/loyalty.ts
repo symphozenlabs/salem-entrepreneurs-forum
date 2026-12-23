@@ -10,7 +10,8 @@ import {
 	user
 } from '#lib/server/db/schema.ts';
 import { autoConfirmTransactions } from '#lib/server/network.ts';
-import { entryKinds, isActivity, isLevelKey, rewardByKey } from '#lib/loyalty.ts';
+import { isActivity, isLevelKey, rewardByKey } from '#lib/loyalty.ts';
+import { getActivityTitles } from '#lib/server/settings.ts';
 
 /** Rows from `db.execute`, whichever driver ran it. */
 const rowsOf = (r: unknown) => (Array.isArray(r) ? r : ((r as { rows?: unknown[] }).rows ?? []));
@@ -368,10 +369,11 @@ export async function awardPoints(
 	if (!ids.length) return { error: 'Choose at least one member.' };
 	if (ids.length > 1000) return { error: 'Choose at most 1,000 members at a time.' };
 	if (!input.awards.length) return { error: 'Tick at least one activity.' };
+	const titles = await getActivityTitles();
 	for (const a of input.awards) {
 		const adjustment = a.kind === 'adjustment';
 		if (!adjustment && !isActivity(a.kind)) return { error: 'Choose an activity.' };
-		const label = entryKinds[a.kind];
+		const label = titles[a.kind];
 		if (!Number.isInteger(a.points) || a.points === 0 || Math.abs(a.points) > 1_000_000)
 			return { error: `${label}: enter the points as a whole number.` };
 		if (!adjustment && a.points < 0)

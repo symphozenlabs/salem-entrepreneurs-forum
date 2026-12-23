@@ -30,6 +30,7 @@ export type ActivityPoints = Record<string, number>;
 export const defaultActivityPoints = (): ActivityPoints =>
 	Object.fromEntries(standardActivities.map((k) => [k, activities[k].points]));
 export const MAX_ACTIVITY_POINTS = 100_000;
+export const MAX_ACTIVITY_TITLE = 60;
 
 /** Kinds from the earlier, automatic points rules, so old history still reads well. */
 const earlierKinds: Record<string, string> = {

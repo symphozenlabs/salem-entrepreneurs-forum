@@ -5,12 +5,12 @@
 	import { eventShortDate } from '#lib/events.ts';
 	import {
 		activities,
-		entryKinds,
 		levelFor,
 		levelRange,
 		levels,
 		levelTone,
 		MAX_ACTIVITY_POINTS,
+		MAX_ACTIVITY_TITLE,
 		pts,
 		redemptionStatus,
 		standardActivities,
@@ -48,13 +48,10 @@
 
 	// ---- Award form ----
 	type Kind = Activity | 'adjustment';
-	const awardKinds: { key: Kind; label: string }[] = [
-		...(Object.keys(activities) as Activity[]).map((key) => ({
-			key,
-			label: activities[key].label
-		})),
+	const awardKinds = $derived<{ key: Kind; label: string }[]>([
+		...(Object.keys(activities) as Activity[]).map((key) => ({ key, label: data.titles[key] })),
 		{ key: 'adjustment', label: 'Adjustment (add or take away)' }
-	];
+	]);
 	/** The ticked activities, each with its points and how many times over. */
 	type Chosen = { key: Kind; points: number | null; times: number | null };
 	let chosen = $state<Chosen[]>([]);
@@ -113,9 +110,8 @@
 			<p class="text-xs font-semibold tracking-wide text-stone-muted uppercase">Earning</p>
 			<ul class="mt-2 space-y-1">
 				{#each standardActivities as k (k)}
-					{@const a = activities[k]}
 					<li class="flex justify-between gap-3">
-						<span>{a.label}</span>
+						<span>{data.titles[k]}</span>
 						<span class="text-stone-muted tabular-nums">+{pts(data.activityPoints[k])}</span>
 					</li>
 				{/each}
@@ -406,7 +402,7 @@
 						</td>
 						<td class="px-5 py-3">
 							<p class={e.voidedAt ? 'line-through' : 'font-medium'}>
-								{entryKinds[e.kind] ?? e.kind}
+								{data.titles[e.kind] ?? e.kind}
 							</p>
 							{#if e.note}<p class="text-xs text-stone-muted">{e.note}</p>{/if}
 						</td>
@@ -493,17 +489,23 @@
 							type="button"
 							onclick={() => (editingRates = true)}
 							class="inline-flex items-center gap-1 font-semibold text-brass-600 hover:underline"
-							><Pencil class="size-3.5" /> Edit points</button
+							><Pencil class="size-3.5" /> Edit activities</button
 						>
 					{/if}
 				</legend>
 				{#if editingRates}
 					<div class="mt-2 grid gap-1.5">
 						{#each standardActivities as k (k)}
-							<label
-								class="flex items-center justify-between gap-3 rounded-md border border-ink-900/10 px-3 py-1.5 text-sm"
-							>
-								<span>{activities[k].label}</span>
+							<div class="flex items-center gap-2 text-sm">
+								<input
+									form="activity-rates"
+									name="title-{k}"
+									required
+									maxlength={MAX_ACTIVITY_TITLE}
+									value={data.titles[k]}
+									aria-label="Title of {data.titles[k]}"
+									class="min-w-0 flex-1 rounded border border-ink-900/15 px-2 py-1"
+								/>
 								<input
 									form="activity-rates"
 									type="number"
@@ -513,18 +515,18 @@
 									max={MAX_ACTIVITY_POINTS}
 									step="1"
 									value={data.activityPoints[k]}
-									aria-label="Points for {activities[k].label}"
-									class="w-24 rounded border border-ink-900/15 px-2 py-1 text-right tabular-nums"
+									aria-label="Points for {data.titles[k]}"
+									class="w-20 rounded border border-ink-900/15 px-2 py-1 text-right tabular-nums"
 								/>
-							</label>
+							</div>
 						{/each}
 					</div>
 					<p class="mt-2 text-xs text-stone-muted">
-						New amounts apply to future awards. Points already given stay the same.
+						New points apply to future awards. A new title also shows on points already given.
 					</p>
 					<div class="mt-3 flex gap-2">
 						<button form="activity-rates" disabled={savingRates} class="btn-primary !py-2"
-							>{savingRates ? 'Saving…' : 'Save points'}</button
+							>{savingRates ? 'Saving…' : 'Save activities'}</button
 						>
 						<button type="button" onclick={() => (editingRates = false)} class="btn-quiet !py-2"
 							>Cancel</button

@@ -17,8 +17,13 @@ import {
 	voidEntry
 } from '#lib/server/loyalty.ts';
 
-import { MAX_ACTIVITY_POINTS, standardActivities } from '#lib/loyalty.ts';
-import { getActivityPoints, saveActivityPoints } from '#lib/server/settings.ts';
+import { MAX_ACTIVITY_POINTS, MAX_ACTIVITY_TITLE, standardActivities } from '#lib/loyalty.ts';
+import {
+	getActivityPoints,
+	getActivityTitles,
+	saveActivityPoints,
+	saveActivityTitles
+} from '#lib/server/settings.ts';
 
 const VIEWS = ['requests', 'members', 'log', 'award'] as const;
 type View = (typeof VIEWS)[number];
@@ -28,13 +33,25 @@ export const load: PageServerLoad = async ({ url }) => {
 	const param = url.searchParams.get('view');
 	const view: View = VIEWS.includes(param as View) ? (param as View) : 'requests';
 	await syncAutoPoints();
-	const [counts, activityPoints] = await Promise.all([redemptionCounts(), getActivityPoints()]);
+	const [counts, activityPoints, titles] = await Promise.all([
+		redemptionCounts(),
+		getActivityPoints(),
+		getActivityTitles()
+	]);
 
 	if (view === 'requests') {
 		const s = url.searchParams.get('show');
 		const show = STATUSES.includes(s as (typeof STATUSES)[number]) ? s! : 'pending';
 		const { items, pager } = paginate(await redemptions(show), url, 20);
-		return { view: 'requests' as const, counts, activityPoints, show, requests: items, pager };
+		return {
+			view: 'requests' as const,
+			counts,
+			activityPoints,
+			titles,
+			show,
+			requests: items,
+			pager
+		};
 	}
 	if (view === 'members') {
 		const q = (url.searchParams.get('q') ?? '').trim().slice(0, 80);
@@ -48,16 +65,34 @@ export const load: PageServerLoad = async ({ url }) => {
 			{ balance: 0, earned: 0, redeemed: 0 }
 		);
 		const { items, pager } = paginate(rows, url, 25);
-		return { view: 'members' as const, counts, activityPoints, q, balances: items, totals, pager };
+		return {
+			view: 'members' as const,
+			counts,
+			activityPoints,
+			titles,
+			q,
+			balances: items,
+			totals,
+			pager
+		};
 	}
 	if (view === 'log') {
 		const member = url.searchParams.get('member') || null;
 		const [entries, members] = await Promise.all([allEntries(member), memberChoices()]);
 		const { items, pager } = paginate(entries, url, 30);
-		return { view: 'log' as const, counts, activityPoints, member, entries: items, members, pager };
+		return {
+			view: 'log' as const,
+			counts,
+			activityPoints,
+			titles,
+			member,
+			entries: items,
+			members,
+			pager
+		};
 	}
 	const [members, events] = await Promise.all([memberChoices(), eventAttendees()]);
-	return { view: 'award' as const, counts, activityPoints, members, events };
+	return { view: 'award' as const, counts, activityPoints, titles, members, events };
 };
 
 const id = (data: FormData) => Number(data.get('id'));
@@ -76,8 +111,23 @@ export const actions: Actions = {
 			return fail(400, {
 				error: `Enter each activity’s points as a whole number from 1 to ${MAX_ACTIVITY_POINTS.toLocaleString('en-IN')}.`
 			});
-		await saveActivityPoints(rates);
-		return { done: 'Activity points updated. Points already given stay the same.' };
+		const titles = Object.fromEntries(
+			standardActivities.map((k) => [
+				k,
+				String(data.get(`title-${k}`) ?? '')
+					.trim()
+					.replace(/\s+/g, ' ')
+			])
+		);
+		const names = Object.values(titles);
+		if (names.some((t) => !t || t.length > MAX_ACTIVITY_TITLE))
+			return fail(400, {
+				error: `Give every activity a title of up to ${MAX_ACTIVITY_TITLE} characters.`
+			});
+		if (new Set(names.map((t) => t.toLowerCase())).size !== names.length)
+			return fail(400, { error: 'Two activities have the same title. Give each its own.' });
+		await Promise.all([saveActivityPoints(rates), saveActivityTitles(titles)]);
+		return { done: 'Activities updated. Points already given stay the same.' };
 	},
 
 	approve: async ({ request, locals }) => {
