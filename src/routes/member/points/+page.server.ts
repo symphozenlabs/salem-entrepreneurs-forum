@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { paginate } from '#lib/paging.ts';
-import { getActivityPoints } from '#lib/server/settings.ts';
+import { getActivityPoints, getActivityTitles } from '#lib/server/settings.ts';
 import {
 	cancelRedemption,
 	myRedemptions,
@@ -13,14 +13,15 @@ import {
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const me = locals.user!.id;
 	await syncAutoPoints();
-	const [summary, history, requests, activityPoints] = await Promise.all([
+	const [summary, history, requests, activityPoints, titles] = await Promise.all([
 		pointsSummary(me),
 		pointsHistory(me),
 		myRedemptions(me),
-		getActivityPoints()
+		getActivityPoints(),
+		getActivityTitles()
 	]);
 	const { items, pager } = paginate(history, url, 15);
-	return { summary, history: items, pager, requests, activityPoints };
+	return { summary, history: items, pager, requests, activityPoints, titles };
 };
 
 export const actions: Actions = {

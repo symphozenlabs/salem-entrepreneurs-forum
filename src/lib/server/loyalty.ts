@@ -10,7 +10,8 @@ import {
 	user
 } from '#lib/server/db/schema.ts';
 import { autoConfirmTransactions } from '#lib/server/network.ts';
-import { activities, isActivity, isLevelKey, isOnce, rewardByKey } from '#lib/loyalty.ts';
+import { isActivity, isLevelKey, rewardByKey } from '#lib/loyalty.ts';
+import { getActivityTitles } from '#lib/server/settings.ts';
 
 /** Rows from `db.execute`, whichever driver ran it. */
 const rowsOf = (r: unknown) => (Array.isArray(r) ? r : ((r as { rows?: unknown[] }).rows ?? []));
@@ -352,56 +353,70 @@ export async function rejectRedemption(id: number, adminId: string, note: string
 	return updated.length ? { ok: true } : { error: 'That request has already been answered.' };
 }
 
-/** Points an admin gives (or, as an adjustment, takes away) for one or more members. */
+/** One activity being given: its points, and how many times over. */
+export type Award = { kind: string; points: number; times: number };
+
+/**
+ * Gives one or more activities to one or more members, all or nothing. Each activity (and
+ * each time) is its own entry, so any of them can be cancelled later. An "adjustment" can
+ * also take points away, and needs a note.
+ */
 export async function awardPoints(
 	adminId: string,
-	input: { memberIds: string[]; kind: string; points: number; note: string; occurredAt: Date }
+	input: { memberIds: string[]; awards: Award[]; note: string; occurredAt: Date }
 ) {
 	const ids = [...new Set(input.memberIds)].filter(Boolean);
 	if (!ids.length) return { error: 'Choose at least one member.' };
 	if (ids.length > 1000) return { error: 'Choose at most 1,000 members at a time.' };
-	const adjustment = input.kind === 'adjustment';
-	if (!adjustment && !isActivity(input.kind)) return { error: 'Choose an activity.' };
-	if (!Number.isInteger(input.points) || input.points === 0 || Math.abs(input.points) > 1_000_000)
-		return { error: 'Enter the points as a whole number.' };
-	if (!adjustment && input.points < 0)
-		return { error: 'To take points away, choose “Adjustment”.' };
-	if (adjustment && !input.note) return { error: 'Say why you’re adjusting the points.' };
+	if (!input.awards.length) return { error: 'Tick at least one activity.' };
+	const titles = await getActivityTitles();
+	for (const a of input.awards) {
+		const adjustment = a.kind === 'adjustment';
+		if (!adjustment && !isActivity(a.kind)) return { error: 'Choose an activity.' };
+		const label = titles[a.kind];
+		if (!Number.isInteger(a.points) || a.points === 0 || Math.abs(a.points) > 1_000_000)
+			return { error: `${label}: enter the points as a whole number.` };
+		if (!adjustment && a.points < 0)
+			return { error: `${label}: to take points away, use “Adjustment”.` };
+		if (!Number.isInteger(a.times) || a.times < 1 || a.times > 50)
+			return { error: `${label}: enter how many times, from 1 to 50.` };
+		if (adjustment && !input.note)
+			return { error: 'Say why you’re adjusting the points, in the note.' };
+	}
 	if (
 		Number.isNaN(input.occurredAt.getTime()) ||
 		input.occurredAt.getTime() > Date.now() + 86_400_000
 	)
 		return { error: 'Choose when the activity happened.' };
+	const perMember = input.awards.reduce((n, a) => n + a.times, 0);
+	if (ids.length * perMember > 5000)
+		return { error: 'That’s too many entries at once. Choose fewer members or activities.' };
 
 	const members = await db
 		.select({ id: memberProfile.userId })
 		.from(memberProfile)
 		.where(inArray(memberProfile.userId, ids));
 	if (members.length !== ids.length) return { error: 'One of those members no longer exists.' };
-	if (isOnce(input.kind)) {
-		const already = await db
-			.select({ name: user.name })
-			.from(loyaltyEntry)
-			.innerJoin(user, eq(user.id, loyaltyEntry.userId))
-			.where(and(inArray(loyaltyEntry.userId, ids), eq(loyaltyEntry.kind, input.kind), live));
-		if (already.length) {
-			const names = [...new Set(already.map((a) => a.name))].join(', ');
-			return {
-				error: `${activities[input.kind as keyof typeof activities].label} counts once per member — already given to ${names}.`
-			};
-		}
-	}
+	// A single insert, so either everything is saved or nothing is.
 	await db.insert(loyaltyEntry).values(
-		ids.map((userId) => ({
-			userId,
-			kind: input.kind,
-			points: input.points,
-			note: input.note || null,
-			awardedBy: adminId,
-			occurredAt: input.occurredAt
-		}))
+		ids.flatMap((userId) =>
+			input.awards.flatMap((a) =>
+				Array.from({ length: a.times }, () => ({
+					userId,
+					kind: a.kind,
+					points: a.points,
+					note: input.note || null,
+					awardedBy: adminId,
+					occurredAt: input.occurredAt
+				}))
+			)
+		)
 	);
-	return { ok: true, count: ids.length };
+	return {
+		ok: true,
+		count: ids.length,
+		each: input.awards.reduce((n, a) => n + a.points * a.times, 0)
+	};
 }
 
 /** Sets a member's level by hand, or (with null) goes back to the level their points reach. */
