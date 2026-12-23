@@ -103,13 +103,20 @@ export const actions: Actions = {
 			: new Date(NaN);
 		const r = await awardPoints(locals.user!.id, {
 			memberIds: data.getAll('member').map(String),
-			kind: String(data.get('kind') ?? ''),
-			points: Number(data.get('points')),
+			awards: [...new Set(data.getAll('kind').map(String))].map((kind) => ({
+				kind,
+				points: Number(data.get(`points-${kind}`)),
+				times: Number(data.get(`times-${kind}`) ?? 1)
+			})),
 			note: note(data),
 			occurredAt
 		});
 		if ('error' in r) return fail(400, { error: r.error });
-		return { done: `Points saved for ${r.count} member${r.count === 1 ? '' : 's'}.` };
+		return {
+			done: `${r.each > 0 ? '+' : ''}${r.each.toLocaleString('en-IN')} points saved for ${
+				r.count === 1 ? '1 member' : `each of ${r.count} members`
+			}.`
+		};
 	},
 
 	level: async ({ request }) => {

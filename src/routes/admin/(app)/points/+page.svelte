@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import type { PageProps } from './$types';
 	import { Award, Check, Pencil, Search, X } from '@lucide/svelte';
@@ -45,11 +44,22 @@
 		{ key: 'rejected', label: 'Declined' },
 		{ key: 'cancelled', label: 'Withdrawn' }
 	];
-	const signed = (n: number) => `${n > 0 ? '+' : '−'}${pts(Math.abs(n))}`;
+	const signed = (n: number) => `${n < 0 ? '−' : '+'}${pts(Math.abs(n))}`;
 
 	// ---- Award form ----
-	let kind = $state<Activity | 'adjustment'>('meeting');
-	let points = $state<number>(untrack(() => data.activityPoints.meeting));
+	type Kind = Activity | 'adjustment';
+	const awardKinds: { key: Kind; label: string }[] = [
+		...(Object.keys(activities) as Activity[]).map((key) => ({
+			key,
+			label: activities[key].label
+		})),
+		{ key: 'adjustment', label: 'Adjustment (add or take away)' }
+	];
+	/** The ticked activities, each with its points and how many times over. */
+	type Chosen = { key: Kind; points: number | null; times: number | null };
+	let chosen = $state<Chosen[]>([]);
+	const adjusting = $derived(chosen.some((c) => c.key === 'adjustment'));
+	const total = $derived(chosen.reduce((n, c) => n + (c.points ?? 0) * (c.times ?? 0), 0));
 	let editingRates = $state(false);
 	let savingRates = $state(false);
 	const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -72,9 +82,10 @@
 	});
 	const allShownPicked = $derived(shown.length > 0 && shown.every((m) => picked.includes(m.id)));
 
-	function chooseKind(k: Activity | 'adjustment') {
-		kind = k;
-		if (k !== 'adjustment' && data.activityPoints[k]) points = data.activityPoints[k];
+	function toggleKind(key: Kind) {
+		const i = chosen.findIndex((c) => c.key === key);
+		if (i >= 0) chosen.splice(i, 1);
+		else chosen.push({ key, points: data.activityPoints[key] ?? null, times: 1 });
 	}
 	function toggleShown() {
 		const ids = shown.map((m) => m.id);
@@ -104,7 +115,7 @@
 				{#each standardActivities as k (k)}
 					{@const a = activities[k]}
 					<li class="flex justify-between gap-3">
-						<span>{a.label}{'once' in a ? ' (once)' : ''}</span>
+						<span>{a.label}</span>
 						<span class="text-stone-muted tabular-nums">+{pts(data.activityPoints[k])}</span>
 					</li>
 				{/each}
@@ -449,8 +460,8 @@
 				savingRates = false;
 				if (result.type === 'success') {
 					editingRates = false;
-					if (kind !== 'adjustment' && data.activityPoints[kind])
-						points = data.activityPoints[kind];
+					for (const c of chosen)
+						if (data.activityPoints[c.key]) c.points = data.activityPoints[c.key];
 				}
 			};
 		}}
@@ -463,7 +474,10 @@
 			return async ({ result, update }) => {
 				await update({ reset: false });
 				busy = null;
-				if (result.type === 'success') picked = [];
+				if (result.type === 'success') {
+					picked = [];
+					chosen = [];
+				}
 			};
 		}}
 		class="mt-6 grid gap-8 xl:grid-cols-[22rem_1fr]"
@@ -471,7 +485,9 @@
 		<div class="space-y-5 rounded-lg border border-ink-900/10 bg-white p-5">
 			<fieldset>
 				<legend class="field-label flex w-full items-center justify-between">
-					<span>Activity *</span>
+					<span
+						>Activities * <span class="font-normal text-stone-muted">— tick one or more</span></span
+					>
 					{#if !editingRates}
 						<button
 							type="button"
@@ -516,65 +532,70 @@
 					</div>
 				{/if}
 				<div class="mt-2 grid gap-1.5" class:hidden={editingRates}>
-					{#each Object.entries(activities) as [k, a] (k)}
-						<label
-							class="flex cursor-pointer items-center justify-between rounded-md border px-3 py-2 text-sm {kind ===
-							k
+					{#each awardKinds as k (k.key)}
+						{@const c = chosen.find((x) => x.key === k.key)}
+						<div
+							class="rounded-md border text-sm {c
 								? 'border-brass-500 bg-brass-200/30'
 								: 'border-ink-900/10'}"
 						>
-							<span class="flex items-center gap-2">
-								<input
-									type="radio"
-									name="kind"
-									value={k}
-									checked={kind === k}
-									onchange={() => chooseKind(k as Activity)}
-								/>
-								{a.label}
-							</span>
-							{#if data.activityPoints[k]}<span class="text-stone-muted"
-									>+{pts(data.activityPoints[k])}</span
-								>{/if}
-						</label>
+							<label class="flex cursor-pointer items-center justify-between px-3 py-2">
+								<span class="flex items-center gap-2">
+									<input
+										type="checkbox"
+										name="kind"
+										value={k.key}
+										checked={!!c}
+										onchange={() => toggleKind(k.key)}
+										class="rounded border-ink-900/30 text-ink-900"
+									/>
+									{k.label}
+								</span>
+								{#if !c && data.activityPoints[k.key]}<span class="text-stone-muted"
+										>+{pts(data.activityPoints[k.key])}</span
+									>{/if}
+							</label>
+							{#if c}
+								<div class="flex flex-wrap items-center gap-2 px-3 pb-3 pl-9">
+									<label class="flex items-center gap-1.5">
+										<input
+											type="number"
+											name="points-{k.key}"
+											required
+											step="1"
+											min={k.key === 'adjustment' ? undefined : 1}
+											bind:value={c.points}
+											aria-label="Points for {k.label}"
+											class="w-24 rounded border border-ink-900/15 px-2 py-1 text-right tabular-nums"
+										/>
+										points
+									</label>
+									<label class="flex items-center gap-1.5">
+										×
+										<input
+											type="number"
+											name="times-{k.key}"
+											required
+											min="1"
+											max="50"
+											step="1"
+											bind:value={c.times}
+											aria-label="How many times: {k.label}"
+											class="w-16 rounded border border-ink-900/15 px-2 py-1 text-right tabular-nums"
+										/>
+										time{c.times === 1 ? '' : 's'}
+									</label>
+									{#if k.key === 'adjustment'}
+										<span class="block w-full text-xs text-stone-muted"
+											>Use a minus sign to take points away.</span
+										>
+									{/if}
+								</div>
+							{/if}
+						</div>
 					{/each}
-					<label
-						class="flex cursor-pointer items-center justify-between rounded-md border px-3 py-2 text-sm {kind ===
-						'adjustment'
-							? 'border-brass-500 bg-brass-200/30'
-							: 'border-ink-900/10'}"
-					>
-						<span class="flex items-center gap-2">
-							<input
-								type="radio"
-								name="kind"
-								value="adjustment"
-								checked={kind === 'adjustment'}
-								onchange={() => chooseKind('adjustment')}
-							/>
-							Adjustment (add or take away)
-						</span>
-					</label>
 				</div>
 			</fieldset>
-
-			<label class="block">
-				<span class="field-label">Points per member *</span>
-				<input
-					type="number"
-					name="points"
-					required
-					step="1"
-					min={kind === 'adjustment' ? undefined : 1}
-					bind:value={points}
-					class="field-input"
-				/>
-				{#if kind === 'adjustment'}
-					<span class="mt-1 block text-xs text-stone-muted"
-						>Use a minus sign to take points away.</span
-					>
-				{/if}
-			</label>
 
 			<label class="block">
 				<span class="field-label">Date of the activity *</span>
@@ -582,23 +603,28 @@
 			</label>
 
 			<label class="block">
-				<span class="field-label">Note{kind === 'adjustment' ? ' *' : ''}</span>
+				<span class="field-label">Note{adjusting ? ' *' : ''}</span>
 				<input
 					name="note"
 					maxlength="500"
-					required={kind === 'adjustment'}
-					placeholder={kind === 'adjustment' ? 'Why the points change' : 'e.g. November meeting'}
+					required={adjusting}
+					placeholder={adjusting ? 'Why the points change' : 'e.g. November meeting'}
 					class="field-input"
 				/>
 			</label>
 
-			<button disabled={busy === -1 || !picked.length || editingRates} class="btn-primary w-full">
+			<button
+				disabled={busy === -1 || !picked.length || !chosen.length || editingRates}
+				class="btn-primary w-full"
+			>
 				<Award class="size-4" />
 				{busy === -1
 					? 'Saving…'
-					: picked.length
-						? `Save ${signed(points || 0)} for ${picked.length} member${picked.length === 1 ? '' : 's'}`
-						: 'Choose members'}
+					: !chosen.length
+						? 'Tick an activity'
+						: !picked.length
+							? 'Choose members'
+							: `Save ${signed(total)} ${picked.length === 1 ? 'for 1 member' : `each for ${picked.length} members`}`}
 			</button>
 		</div>
 

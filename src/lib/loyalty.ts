@@ -3,17 +3,17 @@
 
 /**
  * Ways to earn points. Only admins award them (Admin → Loyalty points → Award points);
- * `points` is the amount filled in for the activity, which the admin can change.
- * `once` activities count only once per member.
+ * `points` is the amount filled in for the activity, which the admin can change. Any
+ * activity can be given to a member as often as the admin likes.
  */
 export const activities = {
-	induction: { label: 'New member induction', points: 500, once: true },
+	induction: { label: 'New member induction', points: 500 },
 	meeting: { label: 'Monthly meeting attendance', points: 200 },
 	retreat: { label: 'Business retreat participation', points: 300 },
 	intercity: { label: 'Intercity meeting', points: 200 },
 	sports: { label: 'Sports meetup participation', points: 100 },
 	'on-time': { label: 'On-time event registration', points: 100 },
-	profile: { label: 'Complete member profile', points: 200, once: true },
+	profile: { label: 'Complete member profile', points: 200 },
 	discussion: { label: 'Group discussion participation', points: 100 },
 	other: { label: 'Other activity', points: 0 }
 } as const;
@@ -21,7 +21,6 @@ export const activities = {
 export type Activity = keyof typeof activities;
 export const isActivity = (v: unknown): v is Activity =>
 	typeof v === 'string' && Object.hasOwn(activities, v);
-export const isOnce = (k: string) => isActivity(k) && 'once' in activities[k];
 
 /** The activities with a standard amount, which an admin can change. */
 export const standardActivities = (Object.keys(activities) as Activity[]).filter(
