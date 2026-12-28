@@ -94,15 +94,16 @@ export async function pointsSummary(userId: string): Promise<PointsSummary> {
 const LEADERBOARD_SIZE = 50;
 
 /**
- * Active members ranked by the points they've earned in all, as levels are, so redeeming
- * never costs anyone their place. Equal points share a rank. Members who aren't listed in
- * the directory keep their place, but only they see their name on it.
+ * Every active member with points, ranked by the points they've earned in all, as levels
+ * are, so redeeming never costs anyone their place. Equal points share a rank. Names
+ * everyone, so it is for admins; members get `leaderboard`.
  */
-export async function leaderboard(me: string) {
+export async function fullLeaderboard() {
 	const rows = await db
 		.select({
 			id: user.id,
 			name: user.name,
+			memberNumber: memberProfile.memberNumber,
 			business: memberProfile.business,
 			hub: memberProfile.hub,
 			levelOverride: memberProfile.level,
@@ -120,15 +121,25 @@ export async function leaderboard(me: string) {
 		.orderBy(desc(levelPoints), asc(user.name));
 
 	let rank = 0;
-	const ranked = rows.map((r, i) => {
+	return rows.map(({ levelOverride, ...r }, i) => {
 		if (i === 0 || r.points < rows[i - 1].points) rank = i + 1;
+		return { ...r, rank, level: levelFor(r.points, levelOverride).level };
+	});
+}
+
+/**
+ * The leaderboard as a member sees it. Members who aren't listed in the directory keep
+ * their place, but only they see their name on it.
+ */
+export async function leaderboard(me: string) {
+	const ranked = (await fullLeaderboard()).map((r) => {
 		const mine = r.id === me;
 		const shown = mine || r.listed;
 		return {
-			rank,
+			rank: r.rank,
 			mine,
 			points: r.points,
-			level: levelFor(r.points, r.levelOverride).level,
+			level: r.level,
 			hub: r.hub,
 			// Nothing that identifies an unlisted member leaves the server.
 			id: shown ? r.id : null,

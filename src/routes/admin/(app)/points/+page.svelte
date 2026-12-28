@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { PageProps } from './$types';
-	import { Award, Check, Pencil, Search, X } from '@lucide/svelte';
+	import { Award, Check, Download, Pencil, Search, X } from '@lucide/svelte';
 	import { eventShortDate } from '#lib/events.ts';
 	import {
 		activities,
@@ -16,6 +16,7 @@
 		standardActivities,
 		type Activity
 	} from '#lib/loyalty.ts';
+	import { leaderboardPdf } from '#lib/leaderboardPdf.ts';
 	import { hubs } from '#lib/network.ts';
 	import Pagination from '#lib/components/Pagination.svelte';
 
@@ -35,6 +36,7 @@
 	const views = $derived([
 		{ key: 'requests', label: 'Redemption requests', count: data.counts.pending ?? 0 },
 		{ key: 'members', label: 'Members' },
+		{ key: 'leaderboard', label: 'Leaderboard' },
 		{ key: 'log', label: 'Points log' },
 		{ key: 'award', label: 'Award points' }
 	]);
@@ -45,6 +47,27 @@
 		{ key: 'cancelled', label: 'Withdrawn' }
 	];
 	const signed = (n: number) => `${n < 0 ? '−' : '+'}${pts(Math.abs(n))}`;
+
+	// ---- Leaderboard PDF ----
+	let makingPdf = $state(false);
+	let pdfFailed = $state(false);
+	async function downloadPdf() {
+		if (data.view !== 'leaderboard') return;
+		makingPdf = true;
+		pdfFailed = false;
+		try {
+			const url = URL.createObjectURL(await leaderboardPdf(data.board, eventShortDate(new Date())));
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = `leaderboard-${today}.pdf`;
+			a.click();
+			setTimeout(() => URL.revokeObjectURL(url), 60_000);
+		} catch (e) {
+			console.error('[leaderboard] PDF failed:', e);
+			pdfFailed = true;
+		}
+		makingPdf = false;
+	}
 
 	// ---- Award form ----
 	type Kind = Activity | 'adjustment';
@@ -370,6 +393,62 @@
 		</table>
 	</div>
 	<Pagination pager={data.pager} />
+{:else if data.view === 'leaderboard'}
+	<div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+		<p class="max-w-xl text-sm text-stone-muted">
+			{data.board.length} active member{data.board.length === 1 ? '' : 's'} with points, ranked by all
+			points earned. Members hidden from the directory are named here and in the downloads.
+		</p>
+		{#if data.board.length}
+			<div class="flex gap-2">
+				<a href="/admin/points/leaderboard.csv" download class="btn-quiet !py-2"
+					><Download class="size-4" /> CSV</a
+				>
+				<button onclick={downloadPdf} disabled={makingPdf} class="btn-quiet !py-2"
+					><Download class="size-4" /> {makingPdf ? 'Preparing…' : 'PDF'}</button
+				>
+			</div>
+		{/if}
+	</div>
+	{#if pdfFailed}<p class="field-error mt-3" role="alert">
+			The PDF couldn’t be made. Please try again, or download the CSV.
+		</p>{/if}
+	<div class="mt-4 overflow-x-auto rounded-lg border border-ink-900/10 bg-white">
+		<table class="w-full min-w-[40rem] text-sm">
+			<thead class="text-left text-xs tracking-wide text-stone-muted uppercase">
+				<tr class="border-b border-ink-900/10">
+					<th class="px-5 py-3 font-semibold">Rank</th>
+					<th class="px-5 py-3 font-semibold">Member</th>
+					<th class="px-5 py-3 font-semibold">Level</th>
+					<th class="px-5 py-3 text-right font-semibold">Points earned</th>
+				</tr>
+			</thead>
+			<tbody class="divide-y divide-ink-900/10">
+				{#each data.board as r (r.id)}
+					<tr class={r.rank <= 3 ? 'bg-brass-200/30' : ''}>
+						<td class="display px-5 py-3 text-xl tabular-nums">{r.rank}</td>
+						<td class="px-5 py-3">
+							<a href="?view=log&member={r.id}" class="font-medium hover:text-brass-600">{r.name}</a
+							>
+							<p class="text-xs text-stone-muted">{r.memberNumber} · {r.business} · {r.hub}</p>
+						</td>
+						<td class="px-5 py-3">
+							<span class="rounded-full px-2 py-0.5 text-xs font-semibold {levelTone[r.level.key]}"
+								>{r.level.label}</span
+							>
+						</td>
+						<td class="px-5 py-3 text-right font-semibold tabular-nums">{pts(r.points)}</td>
+					</tr>
+				{:else}
+					<tr
+						><td colspan="4" class="px-5 py-6 text-center text-stone-muted"
+							>No one has earned points yet.</td
+						></tr
+					>
+				{/each}
+			</tbody>
+		</table>
+	</div>
 {:else if data.view === 'log'}
 	<form method="GET" class="mt-6 flex flex-wrap gap-2">
 		<input type="hidden" name="view" value="log" />
