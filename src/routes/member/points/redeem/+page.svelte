@@ -22,7 +22,7 @@
 <p class="mt-2 max-w-2xl text-sm text-stone-muted">
 	You have <strong class="text-ink-900">{pts(s.available)} points</strong>
 	available{#if s.held}<span>
-			({pts(s.held)} more are on hold for requests awaiting approval)</span
+			{' '}({pts(s.held)} more are on hold for requests awaiting approval)</span
 		>{/if}. A request goes to the secretariat, and the points come off only once they approve it.
 </p>
 

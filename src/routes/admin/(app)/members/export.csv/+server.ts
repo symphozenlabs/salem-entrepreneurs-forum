@@ -1,25 +1,9 @@
 import type { RequestHandler } from './$types';
+import { csvDay as day, csvResponse } from '#lib/server/csv.ts';
 import { memberList } from '#lib/server/member-list.ts';
 import { memberBalances } from '#lib/server/loyalty.ts';
 import { levelFor } from '#lib/loyalty.ts';
 import { isLifetimeMember, isPhoneLogin, phoneDigits } from '#lib/membership.ts';
-
-const day = (d: Date) =>
-	new Intl.DateTimeFormat('en-GB', {
-		day: '2-digit',
-		month: '2-digit',
-		year: 'numeric',
-		timeZone: 'Asia/Kolkata'
-	})
-		.format(d)
-		.replaceAll('/', '-');
-
-/** One CSV cell. Text a spreadsheet would run as a formula is kept as plain text. */
-function cell(value: string | number | null) {
-	let v = String(value ?? '');
-	if (typeof value === 'string' && /^\s*[=+\-@\t\r]/.test(v)) v = `'${v}`;
-	return `"${v.replace(/"/g, '""')}"`;
-}
 
 /** The members matching the page's search and filters, as a spreadsheet. Never passwords. */
 export const GET: RequestHandler = async ({ url }) => {
@@ -28,7 +12,7 @@ export const GET: RequestHandler = async ({ url }) => {
 		memberBalances('')
 	]);
 	const points = new Map(balances.map((b) => [b.id, b]));
-	const table: (string | number | null)[][] = [
+	return csvResponse('members', [
 		[
 			'Member number',
 			'Name',
@@ -72,14 +56,5 @@ export const GET: RequestHandler = async ({ url }) => {
 				m.mustChangePassword ? 'No' : 'Yes'
 			];
 		})
-	];
-	const today = day(new Date()).split('-').reverse().join('-');
-	// The byte-order mark makes Excel read Tamil and other non-English text correctly.
-	return new Response('﻿' + table.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n', {
-		headers: {
-			'content-type': 'text/csv; charset=utf-8',
-			'content-disposition': `attachment; filename="members-${today}.csv"`,
-			'cache-control': 'private, no-store'
-		}
-	});
+	]);
 };

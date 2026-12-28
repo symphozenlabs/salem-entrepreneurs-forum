@@ -106,33 +106,58 @@ export function levelFor(points: number, override?: string | null) {
 	return { level, manual: !!set, next, toNext: next ? next.min - points : 0 };
 }
 
-/** What members can spend their points on, cheapest first. */
+/**
+ * What members can spend their points on, cheapest first. Requests keep the name and cost
+ * they were made at, so changing this list doesn't touch them.
+ */
 export const rewards = [
-	{ key: 'event-entry', label: 'Event Entry', cost: 4_000, hint: 'Free entry to a forum event' },
-	{ key: 'stall', label: 'Stall', cost: 8_000, hint: 'A stall at a forum event' },
 	{
-		key: 'sponsorship-basic',
-		label: 'Event Sponsorship — Basic',
+		key: 'event-discount',
+		label: 'Event Fee Discount',
+		cost: 1_000,
+		hint: 'A discount on a forum event’s fee'
+	},
+	{
+		key: 'insta-promotion',
+		label: 'Business Promotion on SEF Insta',
+		cost: 2_000,
+		hint: 'Your business featured on the SEF Instagram page'
+	},
+	{
+		key: 'merchandise',
+		label: 'SEF Premium Merchandise',
+		cost: 2_000,
+		hint: 'Premium merchandise from the forum'
+	},
+	{
+		key: 'podcast',
+		label: 'Podcast Video Slot',
+		cost: 3_000,
+		hint: 'A video slot on the forum’s podcast'
+	},
+	{
+		key: 'brand-reel',
+		label: 'Brand Promotion Reel',
+		cost: 4_000,
+		hint: 'A reel promoting your brand'
+	},
+	{
+		key: 'event-stall',
+		label: 'Event Stall (Preferred Slot)',
+		cost: 5_000,
+		hint: 'A stall at a forum event, in a preferred slot'
+	},
+	{
+		key: 'business-retreat',
+		label: 'Business Retreat (2N 3D) Entry',
+		cost: 8_000,
+		hint: 'Entry to a business retreat: 2 nights, 3 days'
+	},
+	{
+		key: 'yercaud-stay',
+		label: 'Yercaud Stay (1 Night, 2A + 1K)',
 		cost: 10_000,
-		hint: 'Basic sponsorship of a forum event'
-	},
-	{
-		key: 'south-india-retreat',
-		label: 'South India Retreat Program',
-		cost: 15_000,
-		hint: 'A place on the South India retreat'
-	},
-	{
-		key: 'pan-india-retreat',
-		label: 'PAN India Retreat Program',
-		cost: 30_000,
-		hint: 'A place on the PAN India retreat'
-	},
-	{
-		key: 'international-trip',
-		label: 'International Trip',
-		cost: 50_000,
-		hint: 'A place on the forum’s international trip'
+		hint: 'One night in Yercaud for 2 adults and 1 child'
 	}
 ] as const;
 

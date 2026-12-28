@@ -6,6 +6,7 @@ import {
 	approveRedemption,
 	awardPoints,
 	eventAttendees,
+	fullLeaderboard,
 	memberBalances,
 	memberChoices,
 	redemptionCounts,
@@ -25,7 +26,7 @@ import {
 	saveActivityTitles
 } from '#lib/server/settings.ts';
 
-const VIEWS = ['requests', 'members', 'log', 'award'] as const;
+const VIEWS = ['requests', 'members', 'leaderboard', 'log', 'award'] as const;
 type View = (typeof VIEWS)[number];
 const STATUSES = ['pending', 'approved', 'rejected', 'cancelled'] as const;
 
@@ -52,6 +53,19 @@ export const load: PageServerLoad = async ({ url }) => {
 			requests: items,
 			pager
 		};
+	}
+	if (view === 'leaderboard') {
+		const board = (await fullLeaderboard()).map((r) => ({
+			id: r.id,
+			rank: r.rank,
+			memberNumber: r.memberNumber,
+			name: r.name,
+			business: r.business,
+			hub: r.hub,
+			level: r.level,
+			points: r.points
+		}));
+		return { view: 'leaderboard' as const, counts, activityPoints, titles, board };
 	}
 	if (view === 'members') {
 		const q = (url.searchParams.get('q') ?? '').trim().slice(0, 80);
