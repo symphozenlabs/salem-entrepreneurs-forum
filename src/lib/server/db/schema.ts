@@ -152,7 +152,7 @@ export const membershipApplication = pgTable('membership_application', {
 	referredBy: text('referred_by'),
 	/** Canonical Instagram profile URL (required on new applications). */
 	instagram: text('instagram'),
-	/** The member who referred them, picked on the form; they earn introduction points on approval. */
+	/** The member who referred them, picked on the form; they earn the induction points on approval. */
 	referredById: text('referred_by_id').references(() => user.id, { onDelete: 'set null' }),
 	/** The forum's site the application came through. Membership itself covers every forum. */
 	forum: text('forum').notNull().default('salem'),

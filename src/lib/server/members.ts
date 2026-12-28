@@ -11,6 +11,7 @@ import {
 	user
 } from '#lib/server/db/schema.ts';
 import { auth, createAccount } from '#lib/server/auth.ts';
+import { awardReferral } from '#lib/server/loyalty.ts';
 import { getMembership } from '#lib/server/settings.ts';
 import {
 	credentialsEmail,
@@ -189,8 +190,8 @@ export type Credentials = { name: string; email: string; password: string; email
 
 /**
  * Approves a pending application: creates the member's login with a temporary
- * password, their profile and membership period, marks the payment verified and
- * emails the credentials. Returns the credentials so the admin can share them by
+ * password, their profile and membership period, marks the payment verified, gives
+ * the member who referred them their points and emails the credentials. Returns the credentials so the admin can share them by
  * hand when email isn't set up or fails.
  */
 export async function approveApplication(id: number, adminId: string) {
@@ -265,12 +266,29 @@ export async function approveApplication(id: number, adminId: string) {
 		return { error: 'Approval didn’t complete, so nothing was changed. Please try again.' };
 	}
 
+	// The member is in by now, so trouble here must not undo that: the admin is told instead.
+	let referral: { name: string; points: number; failed: boolean } | null = null;
+	if (app.referredById) {
+		const [by] = await db
+			.select({ name: user.name })
+			.from(user)
+			.where(eq(user.id, app.referredById));
+		if (by) {
+			const points = await awardReferral({ ...app, referredById: app.referredById }).catch((e) => {
+				console.error('[approve] referral points not added:', e);
+				return null;
+			});
+			referral = { name: by.name, points: points ?? 0, failed: points === null };
+		}
+	}
+
 	const emailed = await sendEmail(
 		credentialsEmail({ name: app.name, email, password, memberNumber })
 	);
 	return {
 		credentials: { name: app.name, email, password, emailed } satisfies Credentials,
-		memberNumber
+		memberNumber,
+		referral
 	};
 }
 

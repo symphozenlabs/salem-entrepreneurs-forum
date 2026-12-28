@@ -100,8 +100,8 @@
 <p class="eyebrow text-brass-600">Loyalty points</p>
 <h1 class="display mt-2 text-4xl">Loyalty points</h1>
 <p class="mt-2 max-w-2xl text-sm text-stone-muted">
-	Approve members’ redemptions, see every point given, and award points. Only admins award points —
-	nothing is added automatically.
+	Approve members’ redemptions, see every point given, and award points. Referral points are added
+	by themselves when you approve a new member; admins award the rest.
 </p>
 <details class="mt-4 max-w-3xl rounded-lg border border-ink-900/10 bg-white text-sm">
 	<summary class="cursor-pointer px-5 py-3 font-semibold">Points rules and member levels</summary>

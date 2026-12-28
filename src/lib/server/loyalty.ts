@@ -12,7 +12,7 @@ import {
 } from '#lib/server/db/schema.ts';
 import { autoConfirmTransactions } from '#lib/server/network.ts';
 import { isActivity, isLevelKey, levelChoice, levelFor, rewardByKey } from '#lib/loyalty.ts';
-import { getActivityTitles } from '#lib/server/settings.ts';
+import { getActivityPoints, getActivityTitles } from '#lib/server/settings.ts';
 
 /** Rows from `db.execute`, whichever driver ran it. */
 const rowsOf = (r: unknown) => (Array.isArray(r) ? r : ((r as { rows?: unknown[] }).rows ?? []));
@@ -26,8 +26,8 @@ const countOf = (...kinds: string[]) =>
 // ---- Housekeeping ---------------------------------------------------------------
 
 /**
- * Runs whenever points are read. Points are only ever awarded by an admin now, so this just
- * settles business records that are due to confirm themselves.
+ * Runs whenever points are read: settles business records that are due to confirm
+ * themselves. It adds no points; see `awardReferral` for the only automatic ones.
  */
 export async function syncAutoPoints() {
 	await autoConfirmTransactions();
@@ -478,6 +478,26 @@ export async function awardPoints(
 		count: ids.length,
 		each: input.awards.reduce((n, a) => n + a.points * a.times, 0)
 	};
+}
+
+/**
+ * Gives the member who referred a new one the induction points, at the amount set for them
+ * now. Runs when the application is approved; its `source` means it can only count once.
+ */
+export async function awardReferral(app: { id: number; name: string; referredById: string }) {
+	const points = (await getActivityPoints()).induction;
+	const added = await db
+		.insert(loyaltyEntry)
+		.values({
+			userId: app.referredById,
+			kind: 'induction',
+			points,
+			note: `Referred ${app.name}`,
+			source: `application:${app.id}`
+		})
+		.onConflictDoNothing({ target: loyaltyEntry.source })
+		.returning({ id: loyaltyEntry.id });
+	return added.length ? points : 0;
 }
 
 /** Moves a member to a level, or (with null) back to the one their points have reached. */
