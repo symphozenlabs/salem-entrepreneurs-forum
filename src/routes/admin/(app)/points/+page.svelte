@@ -130,8 +130,9 @@
 				{/each}
 			</ul>
 			<p class="mt-2 text-xs text-stone-muted">
-				Levels follow the points a member has earned in all — redeeming doesn’t lower them. You can
-				set a member’s level by hand under Members.
+				Members move up by themselves as they earn points — redeeming doesn’t lower a level. You can
+				also move a member up or down under Members; that holds until their points reach a new,
+				higher level.
 			</p>
 		</div>
 	</div>
@@ -339,7 +340,7 @@
 									onchange={(e) => e.currentTarget.form?.requestSubmit()}
 									class="rounded border border-ink-900/15 bg-white px-1.5 py-1 text-xs"
 								>
-									<option value="" selected={!lv.manual}>By points</option>
+									<option value="" selected={!lv.manual}>Automatic</option>
 									{#each levels as l (l.key)}
 										<option value={l.key} selected={lv.manual && lv.level.key === l.key}
 											>Set: {l.label}</option
@@ -347,6 +348,11 @@
 									{/each}
 								</select>
 							</form>
+							{#if lv.manual}
+								<p class="mt-1 text-xs text-stone-muted">
+									Set by admin{lv.next ? ` · ${lv.next.label} at ${pts(lv.next.min)} points` : ''}
+								</p>
+							{/if}
 						</td>
 						<td class="px-5 py-3 text-right font-semibold tabular-nums">{pts(m.balance)}</td>
 						<td class="px-5 py-3 text-right tabular-nums">{pts(m.earned)}</td>

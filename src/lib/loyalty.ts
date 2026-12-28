@@ -52,7 +52,7 @@ export const entryKinds: Record<string, string> = {
 
 /**
  * Levels by points earned in all (redeeming doesn't lower a level), lowest first.
- * An admin can also set a member's level by hand.
+ * An admin can also move a member to any level; see `levelFor`.
  */
 export const levels = [
 	{ key: 'basic', label: 'Basic', min: 0, about: 'Every member starts here' },
@@ -84,13 +84,26 @@ export function levelRange(l: Level) {
 	return next ? `${pts(l.min)}–${pts(next.min - 1)} points` : `${pts(l.min)}+ points`;
 }
 
+const levelReached = (points: number): Level =>
+	[...levels].reverse().find((l) => points >= l.min) ?? levels[0];
+
+/** How an admin's choice is stored: the level, and the one points had reached at the time. */
+export const levelChoice = (level: LevelKey, points: number) =>
+	`${level}:${levelReached(points).key}`;
+
 /**
- * A member's level: the one an admin set, or else the one their points have reached.
- * `next` is the level their points reach next, if any.
+ * A member's level: the one their points have reached, unless an admin moved them (up or
+ * down). The admin's choice holds until their points reach a new level above it; from then
+ * on the level follows their points again. `next` is the level their points reach next.
  */
 export function levelFor(points: number, override?: string | null) {
-	const reached = [...levels].reverse().find((l) => points >= l.min) ?? levels[0];
-	const set = override ? levels.find((l) => l.key === override) : undefined;
+	const reached = levelReached(points);
+	const [key, from] = (override ?? '').split(':');
+	const chosen = levels.find((l) => l.key === key);
+	// Choices saved before `from` was recorded count as made at the lowest level.
+	const fromMin = levels.find((l) => l.key === from)?.min ?? 0;
+	const outgrown = !!chosen && reached.min > chosen.min && reached.min > fromMin;
+	const set = outgrown ? undefined : chosen;
 	const level = set ?? reached;
 	const next = levels.find((l) => l.min > points && l.min > level.min);
 	return { level, manual: !!set, next, toNext: next ? next.min - points : 0 };

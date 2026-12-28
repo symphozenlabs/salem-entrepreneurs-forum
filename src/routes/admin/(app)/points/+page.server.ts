@@ -174,7 +174,11 @@ export const actions: Actions = {
 		const level = String(data.get('level') ?? '');
 		const r = await setLevel(String(data.get('member') ?? ''), level || null);
 		if ('error' in r) return fail(400, { error: r.error });
-		return { done: level ? 'Level set by hand.' : 'Level now follows the member’s points.' };
+		return {
+			done: level
+				? 'Member moved. Their level goes up by itself when their points reach a higher one.'
+				: 'Level now follows the member’s points.'
+		};
 	},
 
 	void: async ({ request, locals }) => {
