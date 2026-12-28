@@ -248,6 +248,7 @@
 			<h2 class="font-semibold">How points work</h2>
 			<ul class="mt-2 space-y-1 text-stone-muted">
 				<li>The secretariat adds your points after each activity.</li>
+				<li>Refer a new member and your points are added when they join.</li>
 				<li>A redemption holds the points until it’s approved; they come off only then.</li>
 			</ul>
 			<p class="mt-4 text-xs font-semibold tracking-wide text-stone-muted uppercase">Earn</p>

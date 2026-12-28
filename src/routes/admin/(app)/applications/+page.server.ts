@@ -13,6 +13,7 @@ import {
 	user
 } from '#lib/server/db/schema.ts';
 import { memberChoices } from '#lib/server/loyalty.ts';
+import { getActivityPoints } from '#lib/server/settings.ts';
 import { approveApplication, rejectApplication } from '#lib/server/members.ts';
 
 const TABS = ['pending', 'approved', 'rejected'] as const;
@@ -32,7 +33,7 @@ export const load: PageServerLoad = async ({ url }) => {
 			utr: payment.utr,
 			hasProof: sql<boolean>`${paymentProof.paymentId} is not null`,
 			hasPhoto: sql<boolean>`${applicationPhoto.applicationId} is not null`,
-			/** The member picked as referrer, who earns introduction points on approval. */
+			/** The member picked as referrer, who earns the induction points on approval. */
 			referrerName: referrer.name,
 			referrerNumber: referrerProfile.memberNumber
 		})
@@ -49,8 +50,11 @@ export const load: PageServerLoad = async ({ url }) => {
 		.limit(5000);
 	const { items, pager } = paginate(applications, url, 20);
 	// Members to choose from when setting a pending application's referrer.
-	const members = show === 'pending' ? await memberChoices() : [];
-	return { applications: items, pager, show, members };
+	const [members, points] = await Promise.all([
+		show === 'pending' ? memberChoices() : [],
+		getActivityPoints()
+	]);
+	return { applications: items, pager, show, members, referralPoints: points.induction };
 };
 
 export const actions: Actions = {
@@ -68,7 +72,8 @@ export const actions: Actions = {
 				phone: app?.phone,
 				memberNumber: result.memberNumber,
 				memberId: app?.userId
-			}
+			},
+			referral: result.referral
 		};
 	},
 	referrer: async ({ request }) => {

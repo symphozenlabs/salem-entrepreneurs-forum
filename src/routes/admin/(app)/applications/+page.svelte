@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import type { PageProps } from './$types';
 	import { rupees } from '#lib/content.ts';
+	import { pts } from '#lib/loyalty.ts';
 	import { eventShortDate, eventTime } from '#lib/events.ts';
 	import ForumBadge from '#lib/components/admin/ForumBadge.svelte';
 	import CredentialsNotice from '#lib/components/admin/CredentialsNotice.svelte';
@@ -37,6 +38,17 @@
 {#if form?.approved}
 	<div class="mt-6">
 		<CredentialsNotice {...form.approved} />
+		{#if form.referral?.failed}
+			<p class="field-error mt-3" role="alert">
+				The member was added, but {form.referral.name}’s referral points weren’t. Add them in
+				Loyalty points → Award points.
+			</p>
+		{:else if form.referral?.points}
+			<p class="mt-3 rounded-md bg-ivory-200 px-4 py-3 text-sm" role="status">
+				<strong>+{pts(form.referral.points)} points</strong> added to {form.referral.name} for referring
+				{form.approved.name}.
+			</p>
+		{/if}
 		{#if form.approved.memberId}
 			<a href="/admin/members/{form.approved.memberId}/poster" class="btn-primary mt-3"
 				>Create new member poster</a
@@ -149,6 +161,11 @@
 									{#if app.referredBy && app.referredBy !== referrerNumber}
 										<span class="block text-xs text-stone-muted"
 											>They wrote: “{app.referredBy}”</span
+										>
+									{/if}
+									{#if app.status === 'pending'}
+										<span class="block text-xs text-stone-muted"
+											>Gets +{pts(data.referralPoints)} points when you approve.</span
 										>
 									{/if}
 								{:else if app.referredBy}

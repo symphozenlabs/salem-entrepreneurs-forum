@@ -2,7 +2,8 @@
 // Shared by the member area and the admin.
 
 /**
- * Ways to earn points. Only admins award them (Admin → Loyalty points → Award points);
+ * Ways to earn points. Admins award them (Admin → Loyalty points → Award points), except that
+ * a member whose referral is approved gets the `induction` points automatically;
  * `points` is the amount filled in for the activity, which the admin can change. Any
  * activity can be given to a member as often as the admin likes.
  */
