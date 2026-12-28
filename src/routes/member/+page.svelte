@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import { page } from '$app/state';
-	import { Award, Handshake, ArrowLeftRight, Users } from '@lucide/svelte';
-	import { levelFor, levelTone, nextReward, pts } from '#lib/loyalty.ts';
+	import { Award, Handshake, ArrowLeftRight, Trophy, Users } from '@lucide/svelte';
+	import { levelFor, levelTone, nextReward, ordinal, pts } from '#lib/loyalty.ts';
 	import { rupees } from '#lib/content.ts';
 	import { eventShortDate } from '#lib/events.ts';
 	import MemberCard from '#lib/components/MemberCard.svelte';
@@ -101,6 +101,40 @@
 
 <div class="mt-10 grid gap-10 xl:grid-cols-[1fr_24rem]">
 	<div class="space-y-10">
+		{#if data.place}
+			{@const p = data.place}
+			<a
+				href="/member/leaderboard"
+				class="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-lg border-2 border-brass-400 bg-gradient-to-r from-brass-200/60 to-white p-5 transition-colors hover:border-brass-500 sm:p-6"
+			>
+				<span
+					class="grid size-16 shrink-0 place-items-center rounded-full bg-ink-900 text-brass-300"
+				>
+					{#if p.rank}<span class="display text-2xl">#{p.rank}</span>{:else}<Trophy
+							class="size-7"
+						/>{/if}
+				</span>
+				<span class="min-w-0 flex-1 basis-52">
+					<span class="block text-xs font-semibold tracking-wide text-brass-600 uppercase"
+						>Your leaderboard position</span
+					>
+					<span class="display mt-1 block text-2xl">
+						{p.rank ? `${ordinal(p.rank)} of ${p.total} members` : 'Not on the board yet'}
+					</span>
+					<span class="mt-1 block text-sm text-stone-muted">
+						{#if p.rank === 1}
+							You’re at the top. Keep it up!
+						{:else if p.rank}
+							{pts(p.toClimb)} more point{p.toClimb === 1 ? '' : 's'} to move up
+						{:else}
+							Earn your first points at a meeting or event to join it.
+						{/if}
+					</span>
+				</span>
+				<span class="text-sm font-semibold text-brass-600">See leaderboard →</span>
+			</a>
+		{/if}
+
 		<section class="rounded-lg border border-ink-900/10 bg-white p-5 sm:p-6">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div>

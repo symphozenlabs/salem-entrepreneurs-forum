@@ -143,3 +143,9 @@ export const pts = (n: number) => n.toLocaleString('en-IN');
 
 /** The cheapest reward the member can't redeem yet, if any. */
 export const nextReward = (available: number) => rewards.find((r) => r.cost > available);
+
+/** 1 → "1st", 12 → "12th", 23 → "23rd" */
+export function ordinal(n: number) {
+	const teen = n % 100 >= 11 && n % 100 <= 13;
+	return n + (teen ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'));
+}

@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
 import { myTransactions, performance } from '#lib/server/network.ts';
-import { pointsSummary, syncAutoPoints } from '#lib/server/loyalty.ts';
+import { leaderboard, pointsSummary, syncAutoPoints } from '#lib/server/loyalty.ts';
 
 export const load: PageServerLoad = async ({ locals, parent }) => {
 	const me = locals.user!.id;
@@ -16,9 +16,19 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 			console.error('[overview] loyalty points unavailable:', e);
 			return null;
 		});
+	const board = await leaderboard(me).catch((e) => {
+		console.error('[overview] leaderboard unavailable:', e);
+		return null;
+	});
 	return {
 		perf,
 		points,
+		// Only this member's own place; the full list is on the Leaderboard page.
+		place: board && {
+			rank: board.mine?.rank ?? null,
+			total: board.total,
+			toClimb: board.toClimb
+		},
 		awaiting: features.transactions ? txns.filter((t) => t.awaitingMe).slice(0, 5) : []
 	};
 };

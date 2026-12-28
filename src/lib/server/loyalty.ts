@@ -6,11 +6,12 @@ import {
 	eventRegistration,
 	loyaltyEntry,
 	loyaltyRedemption,
+	memberPhoto,
 	memberProfile,
 	user
 } from '#lib/server/db/schema.ts';
 import { autoConfirmTransactions } from '#lib/server/network.ts';
-import { isActivity, isLevelKey, rewardByKey } from '#lib/loyalty.ts';
+import { isActivity, isLevelKey, levelFor, rewardByKey } from '#lib/loyalty.ts';
 import { getActivityTitles } from '#lib/server/settings.ts';
 
 /** Rows from `db.execute`, whichever driver ran it. */
@@ -84,6 +85,66 @@ export async function pointsSummary(userId: string): Promise<PointsSummary> {
 		held: h.held,
 		available: s.balance - h.held,
 		levelOverride: p?.level ?? null
+	};
+}
+
+// ---- Leaderboard ------------------------------------------------------------------
+
+/** How many members the leaderboard lists; anyone lower still sees their own place. */
+const LEADERBOARD_SIZE = 50;
+
+/**
+ * Active members ranked by the points they've earned in all, as levels are, so redeeming
+ * never costs anyone their place. Equal points share a rank. Members who aren't listed in
+ * the directory keep their place, but only they see their name on it.
+ */
+export async function leaderboard(me: string) {
+	const rows = await db
+		.select({
+			id: user.id,
+			name: user.name,
+			business: memberProfile.business,
+			hub: memberProfile.hub,
+			levelOverride: memberProfile.level,
+			listed: memberProfile.showInDirectory,
+			photoVersion: sql<number | null>`floor(extract(epoch from ${memberPhoto.updatedAt}))::int`,
+			points: levelPoints
+		})
+		.from(loyaltyEntry)
+		.innerJoin(user, eq(user.id, loyaltyEntry.userId))
+		.innerJoin(memberProfile, eq(memberProfile.userId, loyaltyEntry.userId))
+		.leftJoin(memberPhoto, eq(memberPhoto.userId, loyaltyEntry.userId))
+		.where(and(live, gt(memberProfile.expiresAt, new Date())))
+		.groupBy(user.id, memberProfile.userId, memberPhoto.userId)
+		.having(sql`${levelPoints} > 0`)
+		.orderBy(desc(levelPoints), asc(user.name));
+
+	let rank = 0;
+	const ranked = rows.map((r, i) => {
+		if (i === 0 || r.points < rows[i - 1].points) rank = i + 1;
+		const mine = r.id === me;
+		const shown = mine || r.listed;
+		return {
+			rank,
+			mine,
+			points: r.points,
+			level: levelFor(r.points, r.levelOverride).level,
+			hub: r.hub,
+			// Nothing that identifies an unlisted member leaves the server.
+			id: shown ? r.id : null,
+			name: shown ? r.name : 'Private member',
+			business: shown ? r.business : '',
+			photoVersion: shown ? r.photoVersion : null
+		};
+	});
+	const mine = ranked.find((r) => r.mine) ?? null;
+	/** The nearest member ahead: how many more points it takes to pass them. */
+	const ahead = mine ? ranked.findLast((r) => r.points > mine.points) : ranked.at(-1);
+	return {
+		top: ranked.slice(0, LEADERBOARD_SIZE),
+		mine,
+		total: ranked.length,
+		toClimb: ahead ? ahead.points - (mine?.points ?? 0) + 1 : 0
 	};
 }
 
