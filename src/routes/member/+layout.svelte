@@ -9,6 +9,7 @@
 		Handshake,
 		Home,
 		Menu,
+		Trophy,
 		UserRound,
 		Users,
 		X,
@@ -27,6 +28,7 @@
 		{ href: '/member/directory', label: 'Directory', icon: Users },
 		{ href: '/member/events', label: 'Events', icon: CalendarDays },
 		{ href: '/member/points', label: 'Loyalty points', icon: Award },
+		{ href: '/member/leaderboard', label: 'Leaderboard', icon: Trophy },
 		{ href: '/member/profile', label: 'My profile', icon: UserRound },
 		{ href: '/member/membership', label: 'Membership', icon: BadgeCheck }
 	];
