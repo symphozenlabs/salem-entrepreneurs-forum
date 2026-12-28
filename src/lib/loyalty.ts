@@ -57,11 +57,9 @@ export const entryKinds: Record<string, string> = {
  */
 export const levels = [
 	{ key: 'basic', label: 'Basic', min: 0, about: 'Every member starts here' },
-	{ key: 'bronze', label: 'Bronze', min: 1_500, about: 'Active participation' },
-	{ key: 'silver', label: 'Silver', min: 3_500, about: 'Regular participation and networking' },
-	{ key: 'gold', label: 'Gold', min: 6_000, about: 'Consistent contribution and referrals' },
-	{ key: 'platinum', label: 'Platinum', min: 8_500, about: 'Highly active community contributor' },
-	{ key: 'diamond', label: 'Diamond', min: 12_000, about: 'Exceptional loyalty and leadership' }
+	{ key: 'bronze', label: 'Bronze', min: 2_000, about: 'Active participation' },
+	{ key: 'silver', label: 'Silver', min: 5_000, about: 'Regular participation and networking' },
+	{ key: 'gold', label: 'Gold', min: 10_000, about: 'Consistent contribution and referrals' }
 ] as const;
 
 export type Level = (typeof levels)[number];
@@ -73,12 +71,10 @@ export const levelTone: Record<LevelKey, string> = {
 	basic: 'bg-[#e7e3da] text-[#4f4a40]',
 	bronze: 'bg-[#f3e3d3] text-[#8a5a2b]',
 	silver: 'bg-slate-100 text-slate-700',
-	gold: 'bg-amber-100 text-amber-800',
-	platinum: 'bg-violet-100 text-violet-800',
-	diamond: 'bg-emerald-100 text-emerald-800'
+	gold: 'bg-amber-100 text-amber-800'
 };
 
-/** "0–1,499 points", "12,000+ points" */
+/** "0–1,999 points", "10,000+ points" */
 export function levelRange(l: Level) {
 	const i = levels.findIndex((x) => x.key === l.key);
 	const next = levels[i + 1];
