@@ -11,7 +11,7 @@ import {
 	user
 } from '#lib/server/db/schema.ts';
 import { autoConfirmTransactions } from '#lib/server/network.ts';
-import { isActivity, isLevelKey, levelFor, rewardByKey } from '#lib/loyalty.ts';
+import { isActivity, isLevelKey, levelChoice, levelFor, rewardByKey } from '#lib/loyalty.ts';
 import { getActivityTitles } from '#lib/server/settings.ts';
 
 /** Rows from `db.execute`, whichever driver ran it. */
@@ -480,12 +480,16 @@ export async function awardPoints(
 	};
 }
 
-/** Sets a member's level by hand, or (with null) goes back to the level their points reach. */
+/** Moves a member to a level, or (with null) back to the one their points have reached. */
 export async function setLevel(userId: string, level: string | null) {
 	if (level !== null && !isLevelKey(level)) return { error: 'Choose a level.' };
+	const [p] = await db
+		.select({ points: levelPoints })
+		.from(loyaltyEntry)
+		.where(and(eq(loyaltyEntry.userId, userId), live));
 	const updated = await db
 		.update(memberProfile)
-		.set({ level })
+		.set({ level: level && levelChoice(level, p?.points ?? 0) })
 		.where(eq(memberProfile.userId, userId))
 		.returning({ id: memberProfile.userId });
 	return updated.length ? { ok: true } : { error: 'That member no longer exists.' };
